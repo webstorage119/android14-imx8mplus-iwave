@@ -153,7 +153,16 @@ public class MainActivity extends AppCompatActivity {
         btnClose.setOnClickListener(v -> closeDatabase());
         btnClear.setOnClickListener(v -> clearDatabase());
         btnDelete.setOnClickListener(v -> deleteSelected());
-        btnSearch.setOnClickListener(v -> searchRecords());
+        btnSearch.setOnClickListener(v -> {
+            // Hide keyboard
+            android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(editKeyword.getWindowToken(), 0);
+            }
+            // Trigger search
+            searchRecords();
+        });
         btnFirst.setOnClickListener(v -> scrollToFirst());
         btnPrev.setOnClickListener(v -> scrollToPrev());
         btnNext.setOnClickListener(v -> scrollToNext());
