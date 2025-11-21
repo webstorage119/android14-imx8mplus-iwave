@@ -757,18 +757,17 @@ public class MainActivity extends AppCompatActivity {
     private void updateButtonStates() {
         boolean isOpen = databaseHelper.isOpen();
         boolean hasRecords = isOpen && adapter.getItemCount() > 0;
-        int totalPages = (int) Math.ceil((double) totalRecords / PAGE_SIZE);
 
         btnClose.setEnabled(isOpen);
         btnClear.setEnabled(isOpen && isDatabaseWritable);
         btnDelete.setEnabled(isOpen && isDatabaseWritable);
         btnSearch.setEnabled(isOpen);
 
-        // Navigation buttons
-        btnFirst.setEnabled(hasRecords && currentPage > 0);
-        btnPrev.setEnabled(hasRecords && currentPage > 0);
-        btnNext.setEnabled(hasRecords && currentPage < totalPages - 1);
-        btnLast.setEnabled(hasRecords && currentPage < totalPages - 1);
+        // Navigation buttons - always enabled when there are records
+        btnFirst.setEnabled(hasRecords);
+        btnPrev.setEnabled(hasRecords);
+        btnNext.setEnabled(hasRecords);
+        btnLast.setEnabled(hasRecords);
     }
 
     private void updateRowCount() {
