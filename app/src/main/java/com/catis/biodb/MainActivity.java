@@ -353,8 +353,9 @@ public class MainActivity extends AppCompatActivity {
                 java.io.File tempFile = new java.io.File(currentDatabasePath);
                 final long totalSize = tempFile.length();
                 final long[] bytesWritten = {0};
-                final long[] lastUpdateTime = {System.currentTimeMillis()};
-                final boolean[] dialogShown = {false};
+                final long[] lastUpdateTime = {0}; // Start at 0 to allow immediate updates
+
+                android.util.Log.d("MainActivity", "Starting save, file size: " + formatFileSize(totalSize));
 
                 // Start a timer to show progress dialog after 1 second
                 mainHandler.postDelayed(() -> {
@@ -366,12 +367,13 @@ public class MainActivity extends AppCompatActivity {
 
                     // Show current progress immediately when dialog appears
                     int currentProgress = (int) ((bytesWritten[0] * 100) / totalSize);
+                    android.util.Log.d("MainActivity", "Dialog shown, initial progress: " + currentProgress + "%, bytes: " + bytesWritten[0]);
+
                     saveDialogHolder[0].setProgress(currentProgress);
                     saveDialogHolder[0].setMessage("Saving changes... " +
                         formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize));
 
                     saveDialogHolder[0].show();
-                    dialogShown[0] = true;
                 }, 1000);
 
                 // Copy temp database back to original URI
@@ -384,19 +386,26 @@ public class MainActivity extends AppCompatActivity {
 
                 byte[] buffer = new byte[8192]; // Larger buffer for better performance
                 int bytesRead;
+                int updateCount = 0;
                 while ((bytesRead = inputStream.read(buffer)) != -1) {
                     outputStream.write(buffer, 0, bytesRead);
                     bytesWritten[0] += bytesRead;
 
                     // Update progress (throttled to every 50ms for smoother updates)
                     long currentTime = System.currentTimeMillis();
-                    boolean shouldUpdate = (currentTime - lastUpdateTime[0] >= 50);
-                    boolean justShownDialog = dialogShown[0] && (lastUpdateTime[0] == 0 || currentTime - lastUpdateTime[0] >= 50);
+                    long timeSinceLastUpdate = currentTime - lastUpdateTime[0];
 
-                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing() && shouldUpdate) {
+                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing() &&
+                        (lastUpdateTime[0] == 0 || timeSinceLastUpdate >= 50)) {
+
                         lastUpdateTime[0] = currentTime;
                         final int progress = (int) ((bytesWritten[0] * 100) / totalSize);
                         final String progressText = formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize);
+                        updateCount++;
+
+                        if (updateCount <= 5 || updateCount % 10 == 0) {
+                            android.util.Log.d("MainActivity", "Update #" + updateCount + ": " + progress + "%, " + progressText);
+                        }
 
                         mainHandler.post(() -> {
                             if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
