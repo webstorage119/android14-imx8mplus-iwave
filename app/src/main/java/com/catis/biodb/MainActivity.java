@@ -353,6 +353,7 @@ public class MainActivity extends AppCompatActivity {
                 java.io.File tempFile = new java.io.File(currentDatabasePath);
                 final long totalSize = tempFile.length();
                 final long[] bytesWritten = {0};
+                final long[] lastUpdateTime = {System.currentTimeMillis()};
 
                 // Start a timer to show progress dialog after 1 second
                 mainHandler.postDelayed(() -> {
@@ -379,13 +380,20 @@ public class MainActivity extends AppCompatActivity {
                     outputStream.write(buffer, 0, bytesRead);
                     bytesWritten[0] += bytesRead;
 
-                    // Update progress
-                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
-                        int progress = (int) ((bytesWritten[0] * 100) / totalSize);
-                        String progressText = formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize);
+                    // Update progress (throttled to every 100ms to avoid overwhelming UI thread)
+                    long currentTime = System.currentTimeMillis();
+                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing() &&
+                        (currentTime - lastUpdateTime[0] >= 100)) {
+
+                        lastUpdateTime[0] = currentTime;
+                        final int progress = (int) ((bytesWritten[0] * 100) / totalSize);
+                        final String progressText = formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize);
+
                         mainHandler.post(() -> {
-                            saveDialogHolder[0].setProgress(progress);
-                            saveDialogHolder[0].setMessage("Saving changes... " + progressText);
+                            if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
+                                saveDialogHolder[0].setProgress(progress);
+                                saveDialogHolder[0].setMessage("Saving changes... " + progressText);
+                            }
                         });
                     }
                 }
@@ -393,6 +401,17 @@ public class MainActivity extends AppCompatActivity {
                 outputStream.flush();
                 outputStream.close();
                 inputStream.close();
+
+                // Final progress update to show 100%
+                if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
+                    final String finalProgressText = formatFileSize(totalSize) + " / " + formatFileSize(totalSize);
+                    mainHandler.post(() -> {
+                        if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
+                            saveDialogHolder[0].setProgress(100);
+                            saveDialogHolder[0].setMessage("Saving changes... " + finalProgressText);
+                        }
+                    });
+                }
 
                 long saveTime = System.currentTimeMillis() - saveStartTime;
 
