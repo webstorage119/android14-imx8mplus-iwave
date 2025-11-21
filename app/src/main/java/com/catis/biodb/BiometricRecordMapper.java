@@ -31,21 +31,9 @@ public class BiometricRecordMapper implements RecordMapper<BiometricRecord> {
         byte[] template = getColumnValue(cursor, config, "template", (byte[]) null);
         record.setTemplate(template);
 
-        // Map thumbnail
+        // Map thumbnail (don't decode yet - decode lazily when displaying)
         byte[] thumbnail = getColumnValue(cursor, config, "thumbnail", (byte[]) null);
         record.setThumbnail(thumbnail);
-
-        // Decode thumbnail bitmap
-        if (thumbnail != null && thumbnail.length > 0) {
-            try {
-                Bitmap bitmap = BitmapFactory.decodeByteArray(thumbnail, 0, thumbnail.length);
-                if (bitmap != null) {
-                    record.setThumbnailBitmap(bitmap);
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Error decoding thumbnail for id " + id, e);
-            }
-        }
 
         return record;
     }

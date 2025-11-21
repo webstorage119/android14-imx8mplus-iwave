@@ -1,6 +1,7 @@
 package com.catis.biodb;
 
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -42,7 +43,20 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
         holder.textId.setText(String.valueOf(record.getId()));
         holder.textSubjectId.setText(record.getSubjectId() != null ? record.getSubjectId() : "");
 
+        // Lazy decode thumbnail bitmap
         Bitmap thumbnail = record.getThumbnailBitmap();
+        if (thumbnail == null && record.getThumbnail() != null && record.getThumbnail().length > 0) {
+            // Decode thumbnail on-demand
+            try {
+                thumbnail = BitmapFactory.decodeByteArray(record.getThumbnail(), 0, record.getThumbnail().length);
+                if (thumbnail != null) {
+                    record.setThumbnailBitmap(thumbnail); // Cache it
+                }
+            } catch (Exception e) {
+                // Failed to decode, will show placeholder
+            }
+        }
+
         if (thumbnail != null) {
             holder.imageThumbnail.setImageBitmap(thumbnail);
             holder.imageThumbnail.setVisibility(View.VISIBLE);
