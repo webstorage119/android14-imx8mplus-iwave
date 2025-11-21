@@ -346,29 +346,24 @@ public class MainActivity extends AppCompatActivity {
             final ProgressDialog[] saveDialogHolder = new ProgressDialog[1];
 
             try {
+                // Close the database temporarily to ensure all changes are flushed
+                databaseHelper.closeDatabase();
+
+                // Get file size for progress tracking
+                java.io.File tempFile = new java.io.File(currentDatabasePath);
+                final long totalSize = tempFile.length();
+                final long[] bytesWritten = {0};
+
                 // Start a timer to show progress dialog after 1 second
                 mainHandler.postDelayed(() -> {
                     saveDialogHolder[0] = new ProgressDialog(MainActivity.this);
                     saveDialogHolder[0].setTitle("Saving Changes");
                     saveDialogHolder[0].setMessage("Saving changes...");
+                    saveDialogHolder[0].setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+                    saveDialogHolder[0].setMax(100);
                     saveDialogHolder[0].setCancelable(false);
                     saveDialogHolder[0].show();
-
-                    // Update with elapsed time
-                    mainHandler.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
-                                String elapsed = formatElapsedTime(saveStartTime);
-                                saveDialogHolder[0].setMessage("Saving changes... (" + elapsed + ")");
-                                mainHandler.postDelayed(this, 1000);
-                            }
-                        }
-                    }, 1000);
                 }, 1000);
-
-                // Close the database temporarily to ensure all changes are flushed
-                databaseHelper.closeDatabase();
 
                 // Copy temp database back to original URI
                 java.io.FileInputStream inputStream = new java.io.FileInputStream(currentDatabasePath);
@@ -382,6 +377,17 @@ public class MainActivity extends AppCompatActivity {
                 int bytesRead;
                 while ((bytesRead = inputStream.read(buffer)) != -1) {
                     outputStream.write(buffer, 0, bytesRead);
+                    bytesWritten[0] += bytesRead;
+
+                    // Update progress
+                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
+                        int progress = (int) ((bytesWritten[0] * 100) / totalSize);
+                        String progressText = formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize);
+                        mainHandler.post(() -> {
+                            saveDialogHolder[0].setProgress(progress);
+                            saveDialogHolder[0].setMessage("Saving changes... " + progressText);
+                        });
+                    }
                 }
 
                 outputStream.flush();
@@ -781,6 +787,18 @@ public class MainActivity extends AppCompatActivity {
         long minutes = elapsed / 60;
         long seconds = elapsed % 60;
         return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    private String formatFileSize(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        } else if (bytes < 1024 * 1024) {
+            return String.format("%.1f KB", bytes / 1024.0);
+        } else if (bytes < 1024 * 1024 * 1024) {
+            return String.format("%.1f MB", bytes / (1024.0 * 1024));
+        } else {
+            return String.format("%.1f GB", bytes / (1024.0 * 1024 * 1024));
+        }
     }
 
     private void checkDatabaseWritable(Uri uri) {
