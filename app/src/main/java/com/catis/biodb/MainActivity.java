@@ -37,6 +37,7 @@ public class MainActivity extends AppCompatActivity {
     private EditText editKeyword;
     private Spinner spinnerSearchType;
     private RecyclerView recyclerView;
+    private android.widget.LinearLayout rootLayout;
 
     private DatabaseHelper databaseHelper;
     private BiometricAdapter adapter;
@@ -76,6 +77,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void initViews() {
+        rootLayout = findViewById(R.id.rootLayout);
         btnOpen = findViewById(R.id.btnOpen);
         btnClose = findViewById(R.id.btnClose);
         btnClear = findViewById(R.id.btnClear);
@@ -107,6 +109,22 @@ public class MainActivity extends AppCompatActivity {
         });
         spinnerSearchType = findViewById(R.id.spinnerSearchType);
         recyclerView = findViewById(R.id.recyclerView);
+        
+        // Hide keyboard when touching outside EditText
+        rootLayout.setOnTouchListener((v, event) -> {
+            if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                android.view.View focusedView = getCurrentFocus();
+                if (focusedView instanceof EditText) {
+                    android.view.inputmethod.InputMethodManager imm =
+                        (android.view.inputmethod.InputMethodManager) getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.hideSoftInputFromWindow(focusedView.getWindowToken(), 0);
+                    }
+                    focusedView.clearFocus();
+                }
+            }
+            return false;
+        });
     }
 
     private void setupRecyclerView() {
