@@ -86,6 +86,25 @@ public class MainActivity extends AppCompatActivity {
         btnNext = findViewById(R.id.btnNext);
         btnLast = findViewById(R.id.btnLast);
         editKeyword = findViewById(R.id.editKeyword);
+        
+        // Press Enter to search and hide keyboard
+        editKeyword.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                (event != null && event.getAction() == android.view.KeyEvent.ACTION_DOWN &&
+                 event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER)) {
+                // Hide keyboard
+                android.view.inputmethod.InputMethodManager imm = 
+                    (android.view.inputmethod.InputMethodManager) getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    imm.hideSoftInputFromWindow(editKeyword.getWindowToken(), 0);
+                }
+                // Trigger search
+                searchRecords();
+                return true;
+            }
+            return false;
+        });
         spinnerSearchType = findViewById(R.id.spinnerSearchType);
         recyclerView = findViewById(R.id.recyclerView);
     }

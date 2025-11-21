@@ -64,6 +64,7 @@
             android:inputType="text"
             android:digits="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
             android:singleLine="true"
+            android:imeOptions="actionSearch"
             android:maxLines="1" />
 
         <Spinner
