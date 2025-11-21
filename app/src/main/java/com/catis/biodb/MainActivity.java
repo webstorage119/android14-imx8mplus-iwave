@@ -357,24 +357,26 @@ public class MainActivity extends AppCompatActivity {
 
                 android.util.Log.d("MainActivity", "Starting save, file size: " + formatFileSize(totalSize));
 
-                // Start a timer to show progress dialog after 1 second
+                // Show dialog after 200ms (reduced from 1 second for faster visibility)
                 mainHandler.postDelayed(() -> {
-                    saveDialogHolder[0] = new ProgressDialog(MainActivity.this);
-                    saveDialogHolder[0].setTitle("Saving Changes");
-                    saveDialogHolder[0].setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
-                    saveDialogHolder[0].setMax(100);
-                    saveDialogHolder[0].setCancelable(false);
+                    if (saveDialogHolder[0] == null) { // Only show if still saving
+                        saveDialogHolder[0] = new ProgressDialog(MainActivity.this);
+                        saveDialogHolder[0].setTitle("Saving Changes");
+                        saveDialogHolder[0].setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+                        saveDialogHolder[0].setMax(100);
+                        saveDialogHolder[0].setCancelable(false);
 
-                    // Show current progress immediately when dialog appears
-                    int currentProgress = (int) ((bytesWritten[0] * 100) / totalSize);
-                    android.util.Log.d("MainActivity", "Dialog shown, initial progress: " + currentProgress + "%, bytes: " + bytesWritten[0]);
+                        // Show current progress immediately when dialog appears
+                        int currentProgress = (int) ((bytesWritten[0] * 100) / totalSize);
+                        android.util.Log.d("MainActivity", "Dialog shown, initial progress: " + currentProgress + "%, bytes: " + bytesWritten[0]);
 
-                    saveDialogHolder[0].setProgress(currentProgress);
-                    saveDialogHolder[0].setMessage("Saving changes... " +
-                        formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize));
+                        saveDialogHolder[0].setProgress(currentProgress);
+                        saveDialogHolder[0].setMessage("Saving changes... " +
+                            formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize));
 
-                    saveDialogHolder[0].show();
-                }, 1000);
+                        saveDialogHolder[0].show();
+                    }
+                }, 200); // Reduced from 1000ms to 200ms
 
                 // Copy temp database back to original URI
                 java.io.FileInputStream inputStream = new java.io.FileInputStream(currentDatabasePath);
