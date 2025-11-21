@@ -1,0 +1,261 @@
+package com.catis.biodb;
+
+import android.Manifest;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Spinner;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity {
+
+    private static final int REQUEST_CODE_OPEN_FILE = 1001;
+    private static final int REQUEST_CODE_PERMISSION = 1002;
+
+    private Button btnOpen, btnClose, btnClear, btnDelete, btnSearch;
+    private EditText editKeyword;
+    private Spinner spinnerSearchType;
+    private RecyclerView recyclerView;
+
+    private DatabaseHelper databaseHelper;
+    private BiometricAdapter adapter;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        initViews();
+        setupRecyclerView();
+        setupSpinner();
+        setupButtons();
+
+        databaseHelper = new DatabaseHelper();
+        checkPermissions();
+    }
+
+    private void initViews() {
+        btnOpen = findViewById(R.id.btnOpen);
+        btnClose = findViewById(R.id.btnClose);
+        btnClear = findViewById(R.id.btnClear);
+        btnDelete = findViewById(R.id.btnDelete);
+        btnSearch = findViewById(R.id.btnSearch);
+        editKeyword = findViewById(R.id.editKeyword);
+        spinnerSearchType = findViewById(R.id.spinnerSearchType);
+        recyclerView = findViewById(R.id.recyclerView);
+    }
+
+    private void setupRecyclerView() {
+        adapter = new BiometricAdapter();
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        recyclerView.setAdapter(adapter);
+    }
+
+    private void setupSpinner() {
+        ArrayAdapter<CharSequence> spinnerAdapter = ArrayAdapter.createFromResource(
+                this,
+                R.array.search_types,
+                android.R.layout.simple_spinner_item
+        );
+        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerSearchType.setAdapter(spinnerAdapter);
+    }
+
+    private void setupButtons() {
+        btnOpen.setOnClickListener(v -> openDatabaseFile());
+        btnClose.setOnClickListener(v -> closeDatabase());
+        btnClear.setOnClickListener(v -> clearDatabase());
+        btnDelete.setOnClickListener(v -> deleteSelected());
+        btnSearch.setOnClickListener(v -> searchRecords());
+
+        updateButtonStates();
+    }
+
+    private void checkPermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,
+                                Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                        REQUEST_CODE_PERMISSION);
+            }
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_CODE_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Permission granted", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Permission denied. Cannot open database files.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private void openDatabaseFile() {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("*/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+
+        try {
+            startActivityForResult(Intent.createChooser(intent, "Select Database File"), REQUEST_CODE_OPEN_FILE);
+        } catch (android.content.ActivityNotFoundException ex) {
+            Toast.makeText(this, "Please install a File Manager.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_CODE_OPEN_FILE && resultCode == RESULT_OK) {
+            if (data != null && data.getData() != null) {
+                Uri uri = data.getData();
+                String path = getPathFromUri(uri);
+
+                if (path != null) {
+                    if (databaseHelper.openDatabase(path)) {
+                        loadAllRecords();
+                        updateButtonStates();
+                        Toast.makeText(this, "Database opened: " + path, Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Failed to open database", Toast.LENGTH_SHORT).show();
+                    }
+                } else {
+                    Toast.makeText(this, "Cannot access file path", Toast.LENGTH_SHORT).show();
+                }
+            }
+        }
+    }
+
+    private String getPathFromUri(Uri uri) {
+        if (uri.getScheme() != null && uri.getScheme().equals("file")) {
+            return uri.getPath();
+        }
+        return uri.getPath();
+    }
+
+    private void closeDatabase() {
+        databaseHelper.closeDatabase();
+        adapter.clearRecords();
+        updateButtonStates();
+        Toast.makeText(this, "Database closed", Toast.LENGTH_SHORT).show();
+    }
+
+    private void clearDatabase() {
+        if (!databaseHelper.isOpen()) {
+            Toast.makeText(this, "No database opened", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Clear Database")
+                .setMessage("Are you sure you want to delete all records?")
+                .setPositiveButton("Yes", (dialog, which) -> {
+                    if (databaseHelper.clearAllRecords()) {
+                        adapter.clearRecords();
+                        Toast.makeText(this, "All records cleared", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Failed to clear records", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("No", null)
+                .show();
+    }
+
+    private void deleteSelected() {
+        if (!databaseHelper.isOpen()) {
+            Toast.makeText(this, "No database opened", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        List<BiometricRecord> selectedRecords = adapter.getSelectedRecords();
+        if (selectedRecords.isEmpty()) {
+            Toast.makeText(this, "No records selected", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Delete Records")
+                .setMessage("Delete " + selectedRecords.size() + " selected record(s)?")
+                .setPositiveButton("Yes", (dialog, which) -> {
+                    List<Integer> ids = new ArrayList<>();
+                    for (BiometricRecord record : selectedRecords) {
+                        ids.add(record.getId());
+                    }
+
+                    if (databaseHelper.deleteRecords(ids)) {
+                        loadAllRecords();
+                        Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Failed to delete records", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("No", null)
+                .show();
+    }
+
+    private void searchRecords() {
+        if (!databaseHelper.isOpen()) {
+            Toast.makeText(this, "No database opened", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String keyword = editKeyword.getText().toString().trim();
+        String searchType = spinnerSearchType.getSelectedItem().toString().toLowerCase();
+
+        List<BiometricRecord> results;
+        if (keyword.isEmpty()) {
+            results = databaseHelper.getAllRecords();
+        } else {
+            results = databaseHelper.searchRecords(keyword, searchType);
+        }
+
+        adapter.setRecords(results);
+        Toast.makeText(this, "Found " + results.size() + " record(s)", Toast.LENGTH_SHORT).show();
+    }
+
+    private void loadAllRecords() {
+        if (databaseHelper.isOpen()) {
+            List<BiometricRecord> records = databaseHelper.getAllRecords();
+            adapter.setRecords(records);
+        }
+    }
+
+    private void updateButtonStates() {
+        boolean isOpen = databaseHelper.isOpen();
+        btnClose.setEnabled(isOpen);
+        btnClear.setEnabled(isOpen);
+        btnDelete.setEnabled(isOpen);
+        btnSearch.setEnabled(isOpen);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (databaseHelper != null) {
+            databaseHelper.closeDatabase();
+        }
+    }
+}

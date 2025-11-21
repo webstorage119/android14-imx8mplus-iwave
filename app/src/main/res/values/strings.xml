@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BioDB</string>
+    <string name="btn_open">Open</string>
+    <string name="btn_close">Close</string>
+    <string name="btn_clear">Clear</string>
+    <string name="btn_delete">Delete</string>
+    <string name="btn_search">Search</string>
+    <string name="hint_keyword">Enter keyword</string>
+    <string name="thumbnail">Thumbnail</string>
+
+    <string-array name="search_types">
+        <item>ID</item>
+        <item>SubjectID</item>
+    </string-array>
+</resources>
