@@ -48,6 +48,8 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_biometric, parent, false);
         return new ViewHolder(view);
+    }
+
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         BiometricRecord record = records.get(position);
