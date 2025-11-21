@@ -32,7 +32,6 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQUEST_CODE_OPEN_FILE = 1001;
     private static final int REQUEST_CODE_PERMISSION = 1002;
-    private static final int PAGE_SIZE = 100; // Records per page
 
     private Button btnOpen, btnClose, btnClear, btnDelete, btnSearch, btnFirst, btnPrev, btnNext, btnLast;
     private EditText editKeyword;
@@ -49,9 +48,6 @@ public class MainActivity extends AppCompatActivity {
     private Uri currentDatabaseUri = null;
     private boolean isDatabaseWritable = false;
     private String currentDatabasePath = null;
-
-    private int currentPage = 0;
-    private int totalRecords = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -277,8 +273,6 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(records);
-                    totalRecords = records.size();
-                    currentPage = 0;
                     updateButtonStates();
                     updateRowCount();
                     Toast.makeText(this, "Loaded " + records.size() + " records", Toast.LENGTH_SHORT).show();
@@ -673,8 +667,6 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(finalResults);
-                    totalRecords = finalResults.size();
-                    currentPage = 0;
                     updateButtonStates();
                     updateRowCount();
                     Toast.makeText(this, "Found " + finalResults.size() + " record(s)", Toast.LENGTH_SHORT).show();
@@ -737,8 +729,6 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(records);
-                    totalRecords = records.size();
-                    currentPage = 0;
                     updateButtonStates();
                 });
             } catch (Exception e) {
@@ -803,45 +793,41 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void scrollToFirst() {
-        currentPage = 0;
-        int position = currentPage * PAGE_SIZE;
-        if (position < adapter.getItemCount()) {
-            recyclerView.scrollToPosition(position);
+        if (adapter.getItemCount() > 0) {
+            recyclerView.scrollToPosition(0);
         }
-        updateButtonStates();
     }
 
     private void scrollToPrev() {
-        if (currentPage > 0) {
-            currentPage--;
-            int position = currentPage * PAGE_SIZE;
-            if (position < adapter.getItemCount()) {
-                recyclerView.scrollToPosition(position);
-            }
-            updateButtonStates();
+        LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
+        if (layoutManager != null) {
+            int firstVisible = layoutManager.findFirstVisibleItemPosition();
+            int lastVisible = layoutManager.findLastVisibleItemPosition();
+            int visibleCount = lastVisible - firstVisible + 1;
+
+            // Scroll up by the number of visible items
+            int targetPosition = Math.max(0, firstVisible - visibleCount);
+            recyclerView.scrollToPosition(targetPosition);
         }
     }
 
     private void scrollToNext() {
-        int totalPages = (int) Math.ceil((double) totalRecords / PAGE_SIZE);
-        if (currentPage < totalPages - 1) {
-            currentPage++;
-            int position = currentPage * PAGE_SIZE;
-            if (position < adapter.getItemCount()) {
-                recyclerView.scrollToPosition(position);
-            }
-            updateButtonStates();
+        LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
+        if (layoutManager != null) {
+            int firstVisible = layoutManager.findFirstVisibleItemPosition();
+            int lastVisible = layoutManager.findLastVisibleItemPosition();
+            int visibleCount = lastVisible - firstVisible + 1;
+
+            // Scroll down by the number of visible items
+            int targetPosition = Math.min(adapter.getItemCount() - 1, lastVisible + 1);
+            recyclerView.scrollToPosition(targetPosition);
         }
     }
 
     private void scrollToLast() {
-        int totalPages = (int) Math.ceil((double) totalRecords / PAGE_SIZE);
-        currentPage = Math.max(0, totalPages - 1);
-        int position = currentPage * PAGE_SIZE;
-        if (position < adapter.getItemCount()) {
-            recyclerView.scrollToPosition(position);
+        if (adapter.getItemCount() > 0) {
+            recyclerView.scrollToPosition(adapter.getItemCount() - 1);
         }
-        updateButtonStates();
     }
 
     @Override
