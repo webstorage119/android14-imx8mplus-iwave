@@ -43,6 +43,7 @@ public class MainActivity extends AppCompatActivity {
     private ProgressDialog progressDialog;
     private Handler mainHandler;
     private volatile boolean cancelLoading = false;
+    private long progressStartTime = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -147,6 +148,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadDatabaseInBackground(Uri uri) {
         cancelLoading = false;
+        progressStartTime = System.currentTimeMillis();
 
         progressDialog = new ProgressDialog(this);
         progressDialog.setTitle("Loading Database");
@@ -210,7 +212,8 @@ public class MainActivity extends AppCompatActivity {
 
                 mainHandler.post(() -> {
                     if (progressDialog != null && progressDialog.isShowing()) {
-                        progressDialog.setMessage("Loading records...");
+                        String elapsed = formatElapsedTime(progressStartTime);
+                        progressDialog.setMessage("Loading records... (" + elapsed + ")");
                     }
                 });
 
@@ -218,10 +221,11 @@ public class MainActivity extends AppCompatActivity {
                     @Override
                     public void onProgress(int current, int total) {
                         int progress = (int) ((current * 100.0) / total);
+                        String elapsed = formatElapsedTime(progressStartTime);
                         mainHandler.post(() -> {
                             if (progressDialog != null && progressDialog.isShowing()) {
                                 progressDialog.setProgress(progress);
-                                progressDialog.setMessage("Loading records... " + current + " / " + total);
+                                progressDialog.setMessage("Loading records... " + current + " / " + total + " (" + elapsed + ")");
                             }
                         });
                     }
@@ -303,16 +307,73 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Clear Database")
                 .setMessage("Are you sure you want to delete all records?")
-                .setPositiveButton("Yes", (dialog, which) -> {
-                    if (databaseHelper.clearAllRecords()) {
-                        adapter.clearRecords();
-                        Toast.makeText(this, "All records cleared", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(this, "Failed to clear records", Toast.LENGTH_SHORT).show();
-                    }
-                })
+                .setPositiveButton("Yes", (dialog, which) -> clearDatabaseInBackground())
                 .setNegativeButton("No", null)
                 .show();
+    }
+
+    private void clearDatabaseInBackground() {
+        cancelLoading = false;
+        progressStartTime = System.currentTimeMillis();
+
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("Clearing Database");
+        progressDialog.setMessage("Deleting all records...");
+        progressDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progressDialog.setMax(100);
+        progressDialog.setProgress(0);
+        progressDialog.setCancelable(true);
+        progressDialog.setButton(ProgressDialog.BUTTON_NEGATIVE, "Cancel", (dialog, which) -> {
+            cancelLoading = true;
+            progressDialog.dismiss();
+            Toast.makeText(this, "Clear cancelled", Toast.LENGTH_SHORT).show();
+        });
+        progressDialog.show();
+
+        new Thread(() -> {
+            try {
+                // Update progress message with elapsed time
+                mainHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!cancelLoading && progressDialog != null && progressDialog.isShowing()) {
+                            String elapsed = formatElapsedTime(progressStartTime);
+                            progressDialog.setMessage("Deleting all records... (" + elapsed + ")");
+                            progressDialog.setProgress(50);
+                            mainHandler.postDelayed(this, 1000);
+                        }
+                    }
+                }, 1000);
+
+                if (databaseHelper.clearAllRecords()) {
+                    if (cancelLoading) return;
+
+                    mainHandler.post(() -> {
+                        if (progressDialog != null && progressDialog.isShowing()) {
+                            progressDialog.dismiss();
+                        }
+                        adapter.clearRecords();
+                        Toast.makeText(this, "All records cleared", Toast.LENGTH_SHORT).show();
+                    });
+                } else {
+                    mainHandler.post(() -> {
+                        if (progressDialog != null && progressDialog.isShowing()) {
+                            progressDialog.dismiss();
+                        }
+                        Toast.makeText(this, "Failed to clear records", Toast.LENGTH_SHORT).show();
+                    });
+                }
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    if (progressDialog != null && progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                    if (!cancelLoading) {
+                        Toast.makeText(this, "Error clearing records: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void deleteSelected() {
@@ -330,21 +391,89 @@ public class MainActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Delete Records")
                 .setMessage("Delete " + selectedRecords.size() + " selected record(s)?")
-                .setPositiveButton("Yes", (dialog, which) -> {
-                    List<Integer> ids = new ArrayList<>();
-                    for (BiometricRecord record : selectedRecords) {
-                        ids.add(record.getId());
-                    }
-
-                    if (databaseHelper.deleteRecords(ids)) {
-                        loadAllRecordsInBackground();
-                        Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(this, "Failed to delete records", Toast.LENGTH_SHORT).show();
-                    }
-                })
+                .setPositiveButton("Yes", (dialog, which) -> deleteSelectedInBackground(selectedRecords))
                 .setNegativeButton("No", null)
                 .show();
+    }
+
+    private void deleteSelectedInBackground(List<BiometricRecord> selectedRecords) {
+        cancelLoading = false;
+        progressStartTime = System.currentTimeMillis();
+
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("Deleting Records");
+        progressDialog.setMessage("Deleting " + selectedRecords.size() + " record(s)...");
+        progressDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progressDialog.setMax(100);
+        progressDialog.setProgress(0);
+        progressDialog.setCancelable(true);
+        progressDialog.setButton(ProgressDialog.BUTTON_NEGATIVE, "Cancel", (dialog, which) -> {
+            cancelLoading = true;
+            progressDialog.dismiss();
+            Toast.makeText(this, "Delete cancelled", Toast.LENGTH_SHORT).show();
+        });
+        progressDialog.show();
+
+        new Thread(() -> {
+            try {
+                // Update progress message with elapsed time
+                mainHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!cancelLoading && progressDialog != null && progressDialog.isShowing()) {
+                            String elapsed = formatElapsedTime(progressStartTime);
+                            progressDialog.setMessage("Deleting " + selectedRecords.size() + " record(s)... (" + elapsed + ")");
+                            progressDialog.setProgress(30);
+                            mainHandler.postDelayed(this, 1000);
+                        }
+                    }
+                }, 1000);
+
+                List<Integer> ids = new ArrayList<>();
+                for (BiometricRecord record : selectedRecords) {
+                    ids.add(record.getId());
+                }
+
+                if (cancelLoading) return;
+
+                if (databaseHelper.deleteRecords(ids)) {
+                    if (cancelLoading) return;
+
+                    mainHandler.post(() -> {
+                        if (progressDialog != null && progressDialog.isShowing()) {
+                            progressDialog.setProgress(60);
+                            String elapsed = formatElapsedTime(progressStartTime);
+                            progressDialog.setMessage("Reloading records... (" + elapsed + ")");
+                        }
+                    });
+
+                    loadAllRecordsInBackground();
+
+                    mainHandler.post(() -> {
+                        if (progressDialog != null && progressDialog.isShowing()) {
+                            progressDialog.dismiss();
+                        }
+                        Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
+                    });
+                } else {
+                    mainHandler.post(() -> {
+                        if (progressDialog != null && progressDialog.isShowing()) {
+                            progressDialog.dismiss();
+                        }
+                        Toast.makeText(this, "Failed to delete records", Toast.LENGTH_SHORT).show();
+                    });
+                }
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    if (progressDialog != null && progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                    if (!cancelLoading) {
+                        Toast.makeText(this, "Error deleting records: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void searchRecords() {
@@ -357,6 +486,7 @@ public class MainActivity extends AppCompatActivity {
         String searchType = spinnerSearchType.getSelectedItem().toString().toLowerCase();
 
         cancelLoading = false;
+        progressStartTime = System.currentTimeMillis();
 
         progressDialog = new ProgressDialog(this);
         progressDialog.setTitle("Searching");
@@ -379,10 +509,11 @@ public class MainActivity extends AppCompatActivity {
                         @Override
                         public void onProgress(int current, int total) {
                             int progress = (int) ((current * 100.0) / total);
+                            String elapsed = formatElapsedTime(progressStartTime);
                             mainHandler.post(() -> {
                                 if (progressDialog != null && progressDialog.isShowing()) {
                                     progressDialog.setProgress(progress);
-                                    progressDialog.setMessage("Loading records... " + current + " / " + total);
+                                    progressDialog.setMessage("Loading records... " + current + " / " + total + " (" + elapsed + ")");
                                 }
                             });
                         }
@@ -393,6 +524,12 @@ public class MainActivity extends AppCompatActivity {
                         }
                     });
                 } else {
+                    mainHandler.post(() -> {
+                        if (progressDialog != null && progressDialog.isShowing()) {
+                            String elapsed = formatElapsedTime(progressStartTime);
+                            progressDialog.setMessage("Searching... (" + elapsed + ")");
+                        }
+                    });
                     results = databaseHelper.searchRecords(keyword, searchType);
                 }
 
@@ -421,6 +558,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadAllRecordsInBackground() {
         cancelLoading = false;
+        progressStartTime = System.currentTimeMillis();
 
         progressDialog = new ProgressDialog(this);
         progressDialog.setTitle("Loading Records");
@@ -441,10 +579,11 @@ public class MainActivity extends AppCompatActivity {
                     @Override
                     public void onProgress(int current, int total) {
                         int progress = (int) ((current * 100.0) / total);
+                        String elapsed = formatElapsedTime(progressStartTime);
                         mainHandler.post(() -> {
                             if (progressDialog != null && progressDialog.isShowing()) {
                                 progressDialog.setProgress(progress);
-                                progressDialog.setMessage("Loading records... " + current + " / " + total);
+                                progressDialog.setMessage("Loading records... " + current + " / " + total + " (" + elapsed + ")");
                             }
                         });
                     }
@@ -482,6 +621,13 @@ public class MainActivity extends AppCompatActivity {
         btnClear.setEnabled(isOpen);
         btnDelete.setEnabled(isOpen);
         btnSearch.setEnabled(isOpen);
+    }
+
+    private String formatElapsedTime(long startTime) {
+        long elapsed = (System.currentTimeMillis() - startTime) / 1000;
+        long minutes = elapsed / 60;
+        long seconds = elapsed % 60;
+        return String.format("%02d:%02d", minutes, seconds);
     }
 
     @Override
