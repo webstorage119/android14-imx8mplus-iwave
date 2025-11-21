@@ -18,6 +18,7 @@ public class DatabaseHelper {
 
     public interface ProgressCallback {
         void onProgress(int current, int total);
+        boolean isCancelled();
     }
 
     public DatabaseHelper() {
@@ -76,6 +77,12 @@ public class DatabaseHelper {
                 int current = 0;
 
                 do {
+                    // Check if cancelled
+                    if (callback != null && callback.isCancelled()) {
+                        Log.d(TAG, "Loading cancelled at record " + current + " of " + total);
+                        break;
+                    }
+
                     BiometricRecord record = createRecordFromCursor(cursor);
                     records.add(record);
 
@@ -85,7 +92,7 @@ public class DatabaseHelper {
                     }
                 } while (cursor.moveToNext());
 
-                if (callback != null) {
+                if (callback != null && !callback.isCancelled()) {
                     callback.onProgress(total, total);
                 }
             }

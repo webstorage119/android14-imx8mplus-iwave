@@ -1,4 +1,4 @@
-#Fri Nov 21 12:32:41 KST 2025
+#Fri Nov 21 12:43:24 KST 2025
 base.2=C\:\\my\\work\\biodb\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\8\\classes.dex
 path.2=8/classes.dex
 base.1=C\:\\my\\work\\biodb\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\0\\classes.dex
