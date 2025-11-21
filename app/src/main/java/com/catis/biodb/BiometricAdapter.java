@@ -120,7 +120,6 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
             record.setSelected(isChecked);
         });
     }
-    }
 
     @Override
     public int getItemCount() {
