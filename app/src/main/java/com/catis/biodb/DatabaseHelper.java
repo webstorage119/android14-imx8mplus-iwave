@@ -81,6 +81,10 @@ public class DatabaseHelper {
         return genericHelper.getRecordsPage(limit, offset, adaptedCallback);
     }
 
+    public byte[] getThumbnailForRecord(int recordId) {
+        return genericHelper.getThumbnailForRecord(recordId);
+    }
+
     public List<BiometricRecord> searchRecords(String keyword, String searchType) {
         return genericHelper.searchRecords(keyword, searchType);
     }

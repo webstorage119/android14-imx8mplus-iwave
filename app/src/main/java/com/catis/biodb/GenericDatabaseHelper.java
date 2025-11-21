@@ -125,9 +125,16 @@ public class GenericDatabaseHelper<T> {
 
         Cursor cursor = null;
         try {
+            // Only select lightweight columns - exclude BLOB columns (template, thumbnail)
+            String[] columns = new String[]{
+                config.getIdColumn(),
+                config.getColumn("subjectid") != null ? config.getColumn("subjectid").name : "subjectid",
+                config.getColumn("galleryid") != null ? config.getColumn("galleryid").name : "galleryid"
+            };
+            
             cursor = database.query(
                     config.getTableName(),
-                    null, // Get ALL columns
+                    columns, // Only lightweight columns - NO BLOBs!
                     null, null, null, null,
                     config.getIdColumn() + " ASC",
                     offset + "," + limit
@@ -157,7 +164,7 @@ public class GenericDatabaseHelper<T> {
                 }
             }
 
-            Log.d(TAG, "Loaded " + records.size() + " records (offset: " + offset + ", limit: " + limit + ")");
+            Log.d(TAG, "Loaded " + records.size() + " lightweight records (offset: " + offset + ", limit: " + limit + ")");
         } catch (Exception e) {
             Log.e(TAG, "Error loading records page: " + e.getMessage(), e);
         } finally {
@@ -167,6 +174,43 @@ public class GenericDatabaseHelper<T> {
         }
 
         return records;
+    }
+
+    // Load thumbnail for a specific record on-demand
+    public byte[] getThumbnailForRecord(int recordId) {
+        if (!isOpen()) {
+            return null;
+        }
+
+        Cursor cursor = null;
+        try {
+            String[] columns = new String[]{
+                config.getColumn("thumbnail") != null ? config.getColumn("thumbnail").name : "thumbnail"
+            };
+            
+            cursor = database.query(
+                    config.getTableName(),
+                    columns,
+                    config.getIdColumn() + " = ?",
+                    new String[]{String.valueOf(recordId)},
+                    null, null, null
+            );
+
+            if (cursor != null && cursor.moveToFirst()) {
+                int thumbnailIndex = cursor.getColumnIndex(columns[0]);
+                if (thumbnailIndex >= 0) {
+                    return cursor.getBlob(thumbnailIndex);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error loading thumbnail for record " + recordId + ": " + e.getMessage(), e);
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        
+        return null;
     }
 
     public List<T> searchRecords(String keyword, String searchField) {

@@ -2,6 +2,7 @@ package com.catis.biodb;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.util.LruCache;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,11 +19,27 @@ import java.util.List;
 public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.ViewHolder> {
 
     private List<BiometricRecord> records;
-    private List<BiometricRecord> allRecords;
+    private DatabaseHelper databaseHelper;
+    
+    // LRU cache for bitmaps: 50MB max
+    private LruCache<Integer, Bitmap> bitmapCache;
 
-    public BiometricAdapter() {
+    public BiometricAdapter(DatabaseHelper databaseHelper) {
         this.records = new ArrayList<>();
-        this.allRecords = new ArrayList<>();
+        this.databaseHelper = databaseHelper;
+        
+        // Get max available memory in KB
+        final int maxMemory = (int) (Runtime.getRuntime().maxMemory() / 1024);
+        // Use 1/8th of available memory or 50MB, whichever is smaller
+        final int cacheSize = Math.min(maxMemory / 8, 50 * 1024);
+        
+        bitmapCache = new LruCache<Integer, Bitmap>(cacheSize) {
+            @Override
+            protected int sizeOf(Integer key, Bitmap bitmap) {
+                // Size in KB
+                return bitmap.getByteCount() / 1024;
+            }
+        };
     }
 
     @NonNull
@@ -43,26 +60,39 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
         holder.textId.setText(String.valueOf(record.getId()));
         holder.textSubjectId.setText(record.getSubjectId() != null ? record.getSubjectId() : "");
 
-        // Lazy decode thumbnail bitmap
-        Bitmap thumbnail = record.getThumbnailBitmap();
-        if (thumbnail == null && record.getThumbnail() != null && record.getThumbnail().length > 0) {
-            // Decode thumbnail on-demand
-            try {
-                thumbnail = BitmapFactory.decodeByteArray(record.getThumbnail(), 0, record.getThumbnail().length);
-                if (thumbnail != null) {
-                    record.setThumbnailBitmap(thumbnail); // Cache it
-                }
-            } catch (Exception e) {
-                // Failed to decode, will show placeholder
-            }
-        }
-
-        if (thumbnail != null) {
-            holder.imageThumbnail.setImageBitmap(thumbnail);
+        // Check cache first
+        Bitmap cachedBitmap = bitmapCache.get(record.getId());
+        if (cachedBitmap != null) {
+            holder.imageThumbnail.setImageBitmap(cachedBitmap);
             holder.imageThumbnail.setVisibility(View.VISIBLE);
         } else {
+            // Load thumbnail on-demand in background
             holder.imageThumbnail.setImageResource(R.drawable.ic_placeholder);
             holder.imageThumbnail.setVisibility(View.VISIBLE);
+            
+            // Load asynchronously
+            new Thread(() -> {
+                byte[] thumbnailData = databaseHelper.getThumbnailForRecord(record.getId());
+                if (thumbnailData != null && thumbnailData.length > 0) {
+                    try {
+                        Bitmap bitmap = BitmapFactory.decodeByteArray(thumbnailData, 0, thumbnailData.length);
+                        if (bitmap != null) {
+                            // Cache it
+                            bitmapCache.put(record.getId(), bitmap);
+                            
+                            // Update UI on main thread
+                            holder.itemView.post(() -> {
+                                // Check if this view is still showing the same record
+                                if (holder.getAdapterPosition() == position) {
+                                    holder.imageThumbnail.setImageBitmap(bitmap);
+                                }
+                            });
+                        }
+                    } catch (Exception e) {
+                        // Failed to decode
+                    }
+                }
+            }).start();
         }
 
         holder.checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -77,47 +107,29 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
 
     public void setRecords(List<BiometricRecord> records) {
         this.records = records != null ? records : new ArrayList<>();
-        this.allRecords = new ArrayList<>(this.records);
+        bitmapCache.evictAll(); // Clear cache when loading new data
         notifyDataSetChanged();
-    }
-n    public void addRecords(List<BiometricRecord> newRecords) {
-        if (newRecords != null && !newRecords.isEmpty()) {
-            int startPosition = this.records.size();
-            this.records.addAll(newRecords);
-            this.allRecords.addAll(newRecords);
-            notifyItemRangeInserted(startPosition, newRecords.size());
-        }
     }
 
     public void clearRecords() {
         this.records.clear();
-        this.allRecords.clear();
+        bitmapCache.evictAll();
         notifyDataSetChanged();
+    }
+
+    public void addRecords(List<BiometricRecord> newRecords) {
+        if (newRecords != null && !newRecords.isEmpty()) {
+            int startPosition = this.records.size();
+            this.records.addAll(newRecords);
+            notifyItemRangeInserted(startPosition, newRecords.size());
+        }
     }
 
     public void removeRecords(List<BiometricRecord> recordsToRemove) {
         this.records.removeAll(recordsToRemove);
-        this.allRecords.removeAll(recordsToRemove);
-        notifyDataSetChanged();
-    }
-
-    public void filter(String keyword, String searchType) {
-        if (keyword == null || keyword.isEmpty()) {
-            records = new ArrayList<>(allRecords);
-        } else {
-            List<BiometricRecord> filteredList = new ArrayList<>();
-            for (BiometricRecord record : allRecords) {
-                if (searchType.equals("id")) {
-                    if (String.valueOf(record.getId()).contains(keyword)) {
-                        filteredList.add(record);
-                    }
-                } else if (searchType.equals("subjectid")) {
-                    if (record.getSubjectId() != null && record.getSubjectId().toLowerCase().contains(keyword.toLowerCase())) {
-                        filteredList.add(record);
-                    }
-                }
-            }
-            records = filteredList;
+        // Remove from cache
+        for (BiometricRecord record : recordsToRemove) {
+            bitmapCache.remove(record.getId());
         }
         notifyDataSetChanged();
     }
