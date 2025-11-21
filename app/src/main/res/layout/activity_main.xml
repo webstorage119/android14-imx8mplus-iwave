@@ -81,17 +81,41 @@
 
         <Button
             android:id="@+id/btnFirst"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="First"
+            android:layout_weight="1"
+            android:text="⏮"
+            android:textSize="18sp"
+            android:layout_marginStart="4dp"
+            android:enabled="false" />
+
+        <Button
+            android:id="@+id/btnPrev"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="◀"
+            android:textSize="18sp"
+            android:layout_marginStart="4dp"
+            android:enabled="false" />
+
+        <Button
+            android:id="@+id/btnNext"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="▶"
+            android:textSize="18sp"
             android:layout_marginStart="4dp"
             android:enabled="false" />
 
         <Button
             android:id="@+id/btnLast"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Last"
+            android:layout_weight="1"
+            android:text="⏭"
+            android:textSize="18sp"
             android:layout_marginStart="4dp"
             android:enabled="false" />
     </LinearLayout>

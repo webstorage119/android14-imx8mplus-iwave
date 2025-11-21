@@ -32,8 +32,9 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQUEST_CODE_OPEN_FILE = 1001;
     private static final int REQUEST_CODE_PERMISSION = 1002;
+    private static final int PAGE_SIZE = 100; // Records per page
 
-    private Button btnOpen, btnClose, btnClear, btnDelete, btnSearch, btnFirst, btnLast;
+    private Button btnOpen, btnClose, btnClear, btnDelete, btnSearch, btnFirst, btnPrev, btnNext, btnLast;
     private EditText editKeyword;
     private Spinner spinnerSearchType;
     private RecyclerView recyclerView;
@@ -48,6 +49,9 @@ public class MainActivity extends AppCompatActivity {
     private Uri currentDatabaseUri = null;
     private boolean isDatabaseWritable = false;
     private String currentDatabasePath = null;
+
+    private int currentPage = 0;
+    private int totalRecords = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +76,8 @@ public class MainActivity extends AppCompatActivity {
         btnDelete = findViewById(R.id.btnDelete);
         btnSearch = findViewById(R.id.btnSearch);
         btnFirst = findViewById(R.id.btnFirst);
+        btnPrev = findViewById(R.id.btnPrev);
+        btnNext = findViewById(R.id.btnNext);
         btnLast = findViewById(R.id.btnLast);
         editKeyword = findViewById(R.id.editKeyword);
         spinnerSearchType = findViewById(R.id.spinnerSearchType);
@@ -101,6 +107,8 @@ public class MainActivity extends AppCompatActivity {
         btnDelete.setOnClickListener(v -> deleteSelected());
         btnSearch.setOnClickListener(v -> searchRecords());
         btnFirst.setOnClickListener(v -> scrollToFirst());
+        btnPrev.setOnClickListener(v -> scrollToPrev());
+        btnNext.setOnClickListener(v -> scrollToNext());
         btnLast.setOnClickListener(v -> scrollToLast());
 
         updateButtonStates();
@@ -269,6 +277,8 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(records);
+                    totalRecords = records.size();
+                    currentPage = 0;
                     updateButtonStates();
                     updateRowCount();
                     Toast.makeText(this, "Loaded " + records.size() + " records", Toast.LENGTH_SHORT).show();
@@ -663,6 +673,9 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(finalResults);
+                    totalRecords = finalResults.size();
+                    currentPage = 0;
+                    updateButtonStates();
                     updateRowCount();
                     Toast.makeText(this, "Found " + finalResults.size() + " record(s)", Toast.LENGTH_SHORT).show();
                 });
@@ -724,6 +737,9 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(records);
+                    totalRecords = records.size();
+                    currentPage = 0;
+                    updateButtonStates();
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
@@ -741,12 +757,18 @@ public class MainActivity extends AppCompatActivity {
     private void updateButtonStates() {
         boolean isOpen = databaseHelper.isOpen();
         boolean hasRecords = isOpen && adapter.getItemCount() > 0;
+        int totalPages = (int) Math.ceil((double) totalRecords / PAGE_SIZE);
+
         btnClose.setEnabled(isOpen);
         btnClear.setEnabled(isOpen && isDatabaseWritable);
         btnDelete.setEnabled(isOpen && isDatabaseWritable);
         btnSearch.setEnabled(isOpen);
-        btnFirst.setEnabled(hasRecords);
-        btnLast.setEnabled(hasRecords);
+
+        // Navigation buttons
+        btnFirst.setEnabled(hasRecords && currentPage > 0);
+        btnPrev.setEnabled(hasRecords && currentPage > 0);
+        btnNext.setEnabled(hasRecords && currentPage < totalPages - 1);
+        btnLast.setEnabled(hasRecords && currentPage < totalPages - 1);
     }
 
     private void updateRowCount() {
@@ -782,15 +804,45 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void scrollToFirst() {
-        if (adapter.getItemCount() > 0) {
-            recyclerView.scrollToPosition(0);
+        currentPage = 0;
+        int position = currentPage * PAGE_SIZE;
+        if (position < adapter.getItemCount()) {
+            recyclerView.scrollToPosition(position);
+        }
+        updateButtonStates();
+    }
+
+    private void scrollToPrev() {
+        if (currentPage > 0) {
+            currentPage--;
+            int position = currentPage * PAGE_SIZE;
+            if (position < adapter.getItemCount()) {
+                recyclerView.scrollToPosition(position);
+            }
+            updateButtonStates();
+        }
+    }
+
+    private void scrollToNext() {
+        int totalPages = (int) Math.ceil((double) totalRecords / PAGE_SIZE);
+        if (currentPage < totalPages - 1) {
+            currentPage++;
+            int position = currentPage * PAGE_SIZE;
+            if (position < adapter.getItemCount()) {
+                recyclerView.scrollToPosition(position);
+            }
+            updateButtonStates();
         }
     }
 
     private void scrollToLast() {
-        if (adapter.getItemCount() > 0) {
-            recyclerView.scrollToPosition(adapter.getItemCount() - 1);
+        int totalPages = (int) Math.ceil((double) totalRecords / PAGE_SIZE);
+        currentPage = Math.max(0, totalPages - 1);
+        int position = currentPage * PAGE_SIZE;
+        if (position < adapter.getItemCount()) {
+            recyclerView.scrollToPosition(position);
         }
+        updateButtonStates();
     }
 
     @Override
