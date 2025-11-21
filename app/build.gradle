@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace 'com.catis.biodb'
-    compileSdk 26
+    compileSdk 28
 
     defaultConfig {
         applicationId "com.catis.biodb"
         minSdk 21
-        targetSdk 26
+        targetSdk 28
         versionCode 1
         versionName "1.0"
     }
