@@ -48,8 +48,6 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_biometric, parent, false);
         return new ViewHolder(view);
-    }
-
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         BiometricRecord record = records.get(position);
@@ -71,26 +69,47 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
             holder.imageThumbnail.setVisibility(View.VISIBLE);
             
             // Load asynchronously
+            final int recordId = record.getId();
             new Thread(() -> {
-                byte[] thumbnailData = databaseHelper.getThumbnailForRecord(record.getId());
-                if (thumbnailData != null && thumbnailData.length > 0) {
-                    try {
-                        Bitmap bitmap = BitmapFactory.decodeByteArray(thumbnailData, 0, thumbnailData.length);
-                        if (bitmap != null) {
-                            // Cache it
-                            bitmapCache.put(record.getId(), bitmap);
-                            
-                            // Update UI on main thread
-                            holder.itemView.post(() -> {
-                                // Check if this view is still showing the same record
-                                if (holder.getAdapterPosition() == position) {
-                                    holder.imageThumbnail.setImageBitmap(bitmap);
-                                }
-                            });
-                        }
-                    } catch (Exception e) {
-                        // Failed to decode
+                try {
+                    android.util.Log.d("BiometricAdapter", "Loading thumbnail for record ID: " + recordId);
+                    byte[] thumbnailData = databaseHelper.getThumbnailForRecord(recordId);
+                    
+                    if (thumbnailData == null) {
+                        android.util.Log.w("BiometricAdapter", "No thumbnail data for record ID: " + recordId);
+                        return;
                     }
+                    
+                    if (thumbnailData.length == 0) {
+                        android.util.Log.w("BiometricAdapter", "Empty thumbnail data for record ID: " + recordId);
+                        return;
+                    }
+                    
+                    android.util.Log.d("BiometricAdapter", "Decoding thumbnail, size: " + thumbnailData.length + " bytes");
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(thumbnailData, 0, thumbnailData.length);
+                    
+                    if (bitmap == null) {
+                        android.util.Log.e("BiometricAdapter", "Failed to decode bitmap for record ID: " + recordId);
+                        return;
+                    }
+                    
+                    android.util.Log.d("BiometricAdapter", "Bitmap decoded successfully: " + bitmap.getWidth() + "x" + bitmap.getHeight());
+                    
+                    // Cache it
+                    bitmapCache.put(recordId, bitmap);
+                    
+                    // Update UI on main thread
+                    holder.itemView.post(() -> {
+                        // Check if this view is still showing the same record
+                        if (holder.getAdapterPosition() == position) {
+                            holder.imageThumbnail.setImageBitmap(bitmap);
+                            android.util.Log.d("BiometricAdapter", "Thumbnail displayed for record ID: " + recordId);
+                        } else {
+                            android.util.Log.d("BiometricAdapter", "View recycled, skipping update for record ID: " + recordId);
+                        }
+                    });
+                } catch (Exception e) {
+                    android.util.Log.e("BiometricAdapter", "Error loading thumbnail for record ID: " + recordId, e);
                 }
             }).start();
         }
@@ -98,6 +117,7 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
         holder.checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
             record.setSelected(isChecked);
         });
+    }
     }
 
     @Override

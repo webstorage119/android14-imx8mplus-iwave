@@ -179,14 +179,16 @@ public class GenericDatabaseHelper<T> {
     // Load thumbnail for a specific record on-demand
     public byte[] getThumbnailForRecord(int recordId) {
         if (!isOpen()) {
+            Log.w(TAG, "Database not open, cannot load thumbnail for record " + recordId);
             return null;
         }
 
         Cursor cursor = null;
         try {
-            String[] columns = new String[]{
-                config.getColumn("thumbnail") != null ? config.getColumn("thumbnail").name : "thumbnail"
-            };
+            String thumbnailColumn = config.getColumn("thumbnail") != null ? config.getColumn("thumbnail").name : "thumbnail";
+            Log.d(TAG, "Loading thumbnail for record " + recordId + ", column: " + thumbnailColumn);
+            
+            String[] columns = new String[]{ thumbnailColumn };
             
             cursor = database.query(
                     config.getTableName(),
@@ -197,10 +199,18 @@ public class GenericDatabaseHelper<T> {
             );
 
             if (cursor != null && cursor.moveToFirst()) {
-                int thumbnailIndex = cursor.getColumnIndex(columns[0]);
+                int thumbnailIndex = cursor.getColumnIndex(thumbnailColumn);
+                Log.d(TAG, "Cursor found record, thumbnail column index: " + thumbnailIndex);
+                
                 if (thumbnailIndex >= 0) {
-                    return cursor.getBlob(thumbnailIndex);
+                    byte[] data = cursor.getBlob(thumbnailIndex);
+                    Log.d(TAG, "Loaded thumbnail for record " + recordId + ", size: " + (data != null ? data.length : 0) + " bytes");
+                    return data;
+                } else {
+                    Log.w(TAG, "Thumbnail column not found in cursor for record " + recordId);
                 }
+            } else {
+                Log.w(TAG, "No record found with ID: " + recordId);
             }
         } catch (Exception e) {
             Log.e(TAG, "Error loading thumbnail for record " + recordId + ": " + e.getMessage(), e);
