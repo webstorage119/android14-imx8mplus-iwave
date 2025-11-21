@@ -43,12 +43,13 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        databaseHelper = new DatabaseHelper();
+
         initViews();
         setupRecyclerView();
         setupSpinner();
         setupButtons();
 
-        databaseHelper = new DatabaseHelper();
         checkPermissions();
     }
 
