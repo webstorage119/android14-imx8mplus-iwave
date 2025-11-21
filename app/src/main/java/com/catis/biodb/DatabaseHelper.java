@@ -68,11 +68,23 @@ public class DatabaseHelper {
         try {
             cursor = database.query(
                     TABLE_NAME,
-                    new String[]{"id", "subjectid", "galleryid", "template", "thumbnail"},
-                    null, null, null, null, "id ASC"
+                    null, // Get ALL columns to see what's available
+                    null, null, null, null, null
             );
 
             if (cursor != null && cursor.moveToFirst()) {
+                // Log all column names
+                String[] columnNames = cursor.getColumnNames();
+                Log.d(TAG, "=== DATABASE STRUCTURE ===");
+                Log.d(TAG, "Table: " + TABLE_NAME);
+                Log.d(TAG, "Total records: " + cursor.getCount());
+                Log.d(TAG, "Columns: " + java.util.Arrays.toString(columnNames));
+                Log.d(TAG, "Column count: " + columnNames.length);
+                for (int i = 0; i < columnNames.length; i++) {
+                    Log.d(TAG, "  Column " + i + ": " + columnNames[i]);
+                }
+                Log.d(TAG, "=========================");
+
                 int total = cursor.getCount();
                 int current = 0;
 
@@ -205,18 +217,40 @@ public class DatabaseHelper {
     private BiometricRecord createRecordFromCursor(Cursor cursor) {
         BiometricRecord record = new BiometricRecord();
 
+        // Try different possible column names for ID
         int idIndex = cursor.getColumnIndex("id");
+        if (idIndex < 0) idIndex = cursor.getColumnIndex("ID");
+        if (idIndex < 0) idIndex = cursor.getColumnIndex("_id");
+        if (idIndex < 0) idIndex = cursor.getColumnIndex("Id");
+
+        // Try different possible column names for subjectid
         int subjectIdIndex = cursor.getColumnIndex("subjectid");
+        if (subjectIdIndex < 0) subjectIdIndex = cursor.getColumnIndex("subjectId");
+        if (subjectIdIndex < 0) subjectIdIndex = cursor.getColumnIndex("SubjectId");
+        if (subjectIdIndex < 0) subjectIdIndex = cursor.getColumnIndex("SUBJECTID");
+
+        // Try different possible column names for galleryid
         int galleryIdIndex = cursor.getColumnIndex("galleryid");
+        if (galleryIdIndex < 0) galleryIdIndex = cursor.getColumnIndex("galleryId");
+        if (galleryIdIndex < 0) galleryIdIndex = cursor.getColumnIndex("GalleryId");
+        if (galleryIdIndex < 0) galleryIdIndex = cursor.getColumnIndex("GALLERYID");
+
+        // Try different possible column names for template
         int templateIndex = cursor.getColumnIndex("template");
+        if (templateIndex < 0) templateIndex = cursor.getColumnIndex("Template");
+        if (templateIndex < 0) templateIndex = cursor.getColumnIndex("TEMPLATE");
+
+        // Try different possible column names for thumbnail
         int thumbnailIndex = cursor.getColumnIndex("thumbnail");
+        if (thumbnailIndex < 0) thumbnailIndex = cursor.getColumnIndex("Thumbnail");
+        if (thumbnailIndex < 0) thumbnailIndex = cursor.getColumnIndex("THUMBNAIL");
 
         if (idIndex >= 0) {
             int id = cursor.getInt(idIndex);
             record.setId(id);
             Log.d(TAG, "Record ID: " + id);
         } else {
-            Log.w(TAG, "Column 'id' not found in cursor");
+            Log.w(TAG, "Column 'id' not found in cursor - available columns: " + java.util.Arrays.toString(cursor.getColumnNames()));
         }
 
         if (subjectIdIndex >= 0) {
