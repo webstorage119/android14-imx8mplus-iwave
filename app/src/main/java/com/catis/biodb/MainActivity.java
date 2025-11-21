@@ -49,6 +49,11 @@ public class MainActivity extends AppCompatActivity {
     private boolean isDatabaseWritable = false;
     private String currentDatabasePath = null;
     private boolean hasUnsavedChanges = false;
+    // Callback interface for file copy progress
+    private interface CopyProgressCallback {
+        void onProgress(long bytesWritten, long totalBytes);
+        boolean isCancelled();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -192,13 +197,58 @@ public class MainActivity extends AppCompatActivity {
 
         new Thread(() -> {
             try {
-                // Step 1: Copy database file
+                // Step 1: Get file size for progress tracking
+                long totalSize = 0;
+                try {
+                    android.database.Cursor cursor = getContentResolver().query(uri, null, null, null, null);
+                    if (cursor != null && cursor.moveToFirst()) {
+                        int sizeIndex = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                        if (sizeIndex >= 0) {
+                            totalSize = cursor.getLong(sizeIndex);
+                        }
+                        cursor.close();
+                    }
+                } catch (Exception e) {
+                    android.util.Log.w("MainActivity", "Could not get file size", e);
+                }
+
+                final long fileSizeForProgress = totalSize;
+                android.util.Log.d("MainActivity", "File size: " + formatFileSize(fileSizeForProgress));
+
+                // Step 2: Copy database file with progress
                 mainHandler.post(() -> {
                     if (progressDialog != null && progressDialog.isShowing()) {
-                        progressDialog.setMessage("Copying database file...");
+                        if (fileSizeForProgress > 0) {
+                            progressDialog.setMessage("Copying database file... 0 B / " + formatFileSize(fileSizeForProgress));
+                        } else {
+                            progressDialog.setMessage("Copying database file...");
+                        }
+                        progressDialog.setProgress(0);
                     }
                 });
-                String path = copyDatabaseFromUri(uri);
+
+                String path = copyDatabaseFromUri(uri, fileSizeForProgress, new CopyProgressCallback() {
+                    @Override
+                    public void onProgress(long bytesWritten, long totalBytes) {
+                        int progress = totalBytes > 0 ? (int) ((bytesWritten * 100) / totalBytes) : 0;
+                        mainHandler.post(() -> {
+                            if (progressDialog != null && progressDialog.isShowing()) {
+                                progressDialog.setProgress(progress);
+                                if (totalBytes > 0) {
+                                    progressDialog.setMessage("Copying database file... " +
+                                        formatFileSize(bytesWritten) + " / " + formatFileSize(totalBytes));
+                                } else {
+                                    progressDialog.setMessage("Copying database file... " + formatFileSize(bytesWritten));
+                                }
+                            }
+                        });
+                    }
+
+                    @Override
+                    public boolean isCancelled() {
+                        return cancelLoading;
+                    }
+                });
                 currentDatabasePath = path;
 
                 if (cancelLoading) return;
@@ -213,7 +263,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                // Step 2: Open database
+                // Step 3: Open database
                 if (cancelLoading) return;
 
                 mainHandler.post(() -> {
@@ -232,7 +282,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                // Step 3: Load records with progress
+                // Step 4: Load records with progress
                 if (cancelLoading) {
                     databaseHelper.closeDatabase();
                     return;
@@ -268,7 +318,7 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                // Step 4: Update UI
+                // Step 5: Update UI
                 mainHandler.post(() -> {
                     if (progressDialog != null && progressDialog.isShowing()) {
                         progressDialog.dismiss();
@@ -294,7 +344,7 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
-    private String copyDatabaseFromUri(Uri uri) {
+    private String copyDatabaseFromUri(Uri uri, long totalBytes, CopyProgressCallback callback) {
         try {
             java.io.InputStream inputStream = getContentResolver().openInputStream(uri);
             if (inputStream == null) {
@@ -305,10 +355,35 @@ public class MainActivity extends AppCompatActivity {
             java.io.File outputFile = new java.io.File(getFilesDir(), "temp_database.db");
             java.io.FileOutputStream outputStream = new java.io.FileOutputStream(outputFile);
 
-            byte[] buffer = new byte[4096];
+            byte[] buffer = new byte[8192]; // Larger buffer for better performance
             int bytesRead;
+            long bytesWritten = 0;
+            long lastUpdateTime = 0;
+
             while ((bytesRead = inputStream.read(buffer)) != -1) {
+                if (callback != null && callback.isCancelled()) {
+                    outputStream.close();
+                    inputStream.close();
+                    outputFile.delete();
+                    return null;
+                }
+
                 outputStream.write(buffer, 0, bytesRead);
+                bytesWritten += bytesRead;
+
+                // Update progress (throttled to every 50ms)
+                if (callback != null) {
+                    long currentTime = System.currentTimeMillis();
+                    if (lastUpdateTime == 0 || currentTime - lastUpdateTime >= 50) {
+                        lastUpdateTime = currentTime;
+                        callback.onProgress(bytesWritten, totalBytes);
+                    }
+                }
+            }
+
+            // Final progress update
+            if (callback != null && totalBytes > 0) {
+                callback.onProgress(totalBytes, totalBytes);
             }
 
             outputStream.close();
