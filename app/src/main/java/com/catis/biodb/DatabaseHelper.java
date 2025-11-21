@@ -62,6 +62,25 @@ public class DatabaseHelper {
         return genericHelper.getAllRecords(adaptedCallback);
     }
 
+    public List<BiometricRecord> getRecordsPage(int limit, int offset, ProgressCallback callback) {
+        // Adapt ProgressCallback to GenericDatabaseHelper.ProgressCallback
+        GenericDatabaseHelper.ProgressCallback adaptedCallback = null;
+        if (callback != null) {
+            adaptedCallback = new GenericDatabaseHelper.ProgressCallback() {
+                @Override
+                public void onProgress(int current, int total) {
+                    callback.onProgress(current, total);
+                }
+
+                @Override
+                public boolean isCancelled() {
+                    return callback.isCancelled();
+                }
+            };
+        }
+        return genericHelper.getRecordsPage(limit, offset, adaptedCallback);
+    }
+
     public List<BiometricRecord> searchRecords(String keyword, String searchType) {
         return genericHelper.searchRecords(keyword, searchType);
     }

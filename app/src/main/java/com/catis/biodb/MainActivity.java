@@ -49,6 +49,10 @@ public class MainActivity extends AppCompatActivity {
     private boolean isDatabaseWritable = false;
     private String currentDatabasePath = null;
     private boolean hasUnsavedChanges = false;
+    private static final int PAGE_SIZE = 5000; // Load 5000 records at a time
+    private int currentOffset = 0;
+    private int totalRecords = 0;
+    private boolean isLoadingMore = false;
     // Callback interface for file copy progress
     private interface CopyProgressCallback {
         void onProgress(long bytesWritten, long totalBytes);
@@ -88,8 +92,31 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupRecyclerView() {
         adapter = new BiometricAdapter();
-        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        final LinearLayoutManager layoutManager = new LinearLayoutManager(this);
+        recyclerView.setLayoutManager(layoutManager);
         recyclerView.setAdapter(adapter);
+        
+        // Add scroll listener for pagination
+        recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                super.onScrolled(recyclerView, dx, dy);
+                
+                // Check if we're scrolling down
+                if (dy > 0) {
+                    int visibleItemCount = layoutManager.getChildCount();
+                    int totalItemCount = layoutManager.getItemCount();
+                    int firstVisibleItemPosition = layoutManager.findFirstVisibleItemPosition();
+                    
+                    // Load more when we're within 10 items of the end
+                    if (!isLoadingMore && currentOffset < totalRecords) {
+                        if ((visibleItemCount + firstVisibleItemPosition) >= totalItemCount - 10) {
+                            loadMoreRecords();
+                        }
+                    }
+                }
+            }
+        });
     }
 
     private void setupSpinner() {
@@ -282,28 +309,34 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                // Step 4: Load records with progress
+                // Step 4: Get total record count
                 if (cancelLoading) {
                     databaseHelper.closeDatabase();
                     return;
                 }
 
+                totalRecords = databaseHelper.getRecordCount();
+                currentOffset = 0;
+                
+                android.util.Log.d("MainActivity", "Total records in database: " + totalRecords);
+
                 mainHandler.post(() -> {
                     if (progressDialog != null && progressDialog.isShowing()) {
                         String elapsed = formatElapsedTime(progressStartTime);
-                        progressDialog.setMessage("Loading records... (" + elapsed + ")");
+                        progressDialog.setMessage("Loading first " + Math.min(PAGE_SIZE, totalRecords) + " records... (" + elapsed + ")");
                     }
                 });
 
-                List<BiometricRecord> records = databaseHelper.getAllRecords(new DatabaseHelper.ProgressCallback() {
+                // Step 5: Load first page of records
+                List<BiometricRecord> records = databaseHelper.getRecordsPage(PAGE_SIZE, currentOffset, new DatabaseHelper.ProgressCallback() {
                     @Override
                     public void onProgress(int current, int total) {
-                        int progress = (int) ((current * 100.0) / total);
+                        int progress = (int) ((current * 100.0) / Math.min(PAGE_SIZE, totalRecords));
                         String elapsed = formatElapsedTime(progressStartTime);
                         mainHandler.post(() -> {
                             if (progressDialog != null && progressDialog.isShowing()) {
                                 progressDialog.setProgress(progress);
-                                progressDialog.setMessage("Loading records... " + current + " / " + total + " (" + elapsed + ")");
+                                progressDialog.setMessage("Loading records... " + current + " / " + Math.min(PAGE_SIZE, totalRecords) + " (" + elapsed + ")");
                             }
                         });
                     }
@@ -318,7 +351,9 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                // Step 5: Update UI
+                currentOffset = records.size();
+
+                // Step 6: Update UI
                 mainHandler.post(() -> {
                     if (progressDialog != null && progressDialog.isShowing()) {
                         progressDialog.dismiss();
@@ -327,7 +362,14 @@ public class MainActivity extends AppCompatActivity {
                     hasUnsavedChanges = false; // Reset on new database load
                     updateButtonStates();
                     updateRowCount();
-                    Toast.makeText(this, "Loaded " + records.size() + " records", Toast.LENGTH_SHORT).show();
+                    
+                    String message;
+                    if (totalRecords > PAGE_SIZE) {
+                        message = "Loaded " + records.size() + " of " + totalRecords + " records (scroll to load more)";
+                    } else {
+                        message = "Loaded " + records.size() + " records";
+                    }
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                 });
 
             } catch (Exception e) {
@@ -888,9 +930,21 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateRowCount() {
         if (databaseHelper.isOpen()) {
-            int count = databaseHelper.getRecordCount();
             String mode = isDatabaseWritable ? "" : " (Read-only)";
-            setTitle("BioDB - " + count + " records" + mode);
+            String title;
+            
+            if (totalRecords > 0 && currentOffset < totalRecords) {
+                // Show loaded vs total when pagination is active
+                title = "BioDB - " + adapter.getItemCount() + " / " + totalRecords + " records" + mode;
+            } else if (totalRecords > 0) {
+                // All records loaded
+                title = "BioDB - " + totalRecords + " records" + mode;
+            } else {
+                // Fallback to adapter count (for search results, etc.)
+                title = "BioDB - " + adapter.getItemCount() + " records" + mode;
+            }
+            
+            setTitle(title);
         } else {
             setTitle("BioDB");
         }
@@ -966,6 +1020,48 @@ public class MainActivity extends AppCompatActivity {
         if (adapter.getItemCount() > 0) {
             recyclerView.scrollToPosition(adapter.getItemCount() - 1);
         }
+    }
+
+    private void loadMoreRecords() {
+        if (isLoadingMore || currentOffset >= totalRecords || !databaseHelper.isOpen()) {
+            return;
+        }
+
+        isLoadingMore = true;
+        android.util.Log.d("MainActivity", "Loading more records from offset: " + currentOffset);
+
+        new Thread(() -> {
+            try {
+                List<BiometricRecord> newRecords = databaseHelper.getRecordsPage(PAGE_SIZE, currentOffset, null);
+
+                if (!newRecords.isEmpty()) {
+                    final int loadedCount = newRecords.size();
+                    currentOffset += loadedCount;
+
+                    mainHandler.post(() -> {
+                        adapter.addRecords(newRecords);
+                        isLoadingMore = false;
+                        updateRowCount();
+                        
+                        android.util.Log.d("MainActivity", "Loaded " + loadedCount + " more records. Total loaded: " + currentOffset + " / " + totalRecords);
+                        
+                        if (currentOffset < totalRecords) {
+                            Toast.makeText(this, "Loaded " + loadedCount + " more records (" + currentOffset + " / " + totalRecords + ")", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(this, "All " + totalRecords + " records loaded", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                } else {
+                    isLoadingMore = false;
+                }
+            } catch (Exception e) {
+                android.util.Log.e("MainActivity", "Error loading more records", e);
+                mainHandler.post(() -> {
+                    isLoadingMore = false;
+                    Toast.makeText(this, "Error loading more records: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+            }
+        }).start();
     }
 
     @Override

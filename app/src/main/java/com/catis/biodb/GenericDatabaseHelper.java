@@ -117,6 +117,58 @@ public class GenericDatabaseHelper<T> {
         return records;
     }
 
+    public List<T> getRecordsPage(int limit, int offset, ProgressCallback callback) {
+        List<T> records = new ArrayList<>();
+        if (!isOpen()) {
+            return records;
+        }
+
+        Cursor cursor = null;
+        try {
+            cursor = database.query(
+                    config.getTableName(),
+                    null, // Get ALL columns
+                    null, null, null, null,
+                    config.getIdColumn() + " ASC",
+                    offset + "," + limit
+            );
+
+            if (cursor != null && cursor.moveToFirst()) {
+                int total = cursor.getCount();
+                int current = 0;
+
+                do {
+                    if (callback != null && callback.isCancelled()) {
+                        Log.d(TAG, "Loading cancelled at record " + current + " of " + total);
+                        break;
+                    }
+
+                    T record = mapper.mapRow(cursor, config);
+                    records.add(record);
+
+                    current++;
+                    if (callback != null && current % 100 == 0) {
+                        callback.onProgress(offset + current, offset + total);
+                    }
+                } while (cursor.moveToNext());
+
+                if (callback != null && !callback.isCancelled()) {
+                    callback.onProgress(offset + total, offset + total);
+                }
+            }
+
+            Log.d(TAG, "Loaded " + records.size() + " records (offset: " + offset + ", limit: " + limit + ")");
+        } catch (Exception e) {
+            Log.e(TAG, "Error loading records page: " + e.getMessage(), e);
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+
+        return records;
+    }
+
     public List<T> searchRecords(String keyword, String searchField) {
         List<T> records = new ArrayList<>();
         if (!isOpen() || keyword == null || keyword.isEmpty()) {

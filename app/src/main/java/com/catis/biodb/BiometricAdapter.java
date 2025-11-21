@@ -80,6 +80,14 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
         this.allRecords = new ArrayList<>(this.records);
         notifyDataSetChanged();
     }
+n    public void addRecords(List<BiometricRecord> newRecords) {
+        if (newRecords != null && !newRecords.isEmpty()) {
+            int startPosition = this.records.size();
+            this.records.addAll(newRecords);
+            this.allRecords.addAll(newRecords);
+            notifyItemRangeInserted(startPosition, newRecords.size());
+        }
+    }
 
     public void clearRecords() {
         this.records.clear();
