@@ -48,6 +48,7 @@ public class MainActivity extends AppCompatActivity {
     private Uri currentDatabaseUri = null;
     private boolean isDatabaseWritable = false;
     private String currentDatabasePath = null;
+    private boolean hasUnsavedChanges = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -273,6 +274,7 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(records);
+                    hasUnsavedChanges = false; // Reset on new database load
                     updateButtonStates();
                     updateRowCount();
                     Toast.makeText(this, "Loaded " + records.size() + " records", Toast.LENGTH_SHORT).show();
@@ -324,15 +326,16 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        // If database is writable, save changes first
-        if (isDatabaseWritable && currentDatabaseUri != null && currentDatabasePath != null) {
+        // Only save if there are actual unsaved changes
+        if (hasUnsavedChanges && isDatabaseWritable && currentDatabaseUri != null && currentDatabasePath != null) {
             saveAndCloseDatabase();
         } else {
-            // Read-only or no URI - just close
+            // No changes or read-only - just close
             databaseHelper.closeDatabase();
             adapter.clearRecords();
             updateButtonStates();
             updateRowCount();
+            hasUnsavedChanges = false;
             Toast.makeText(this, "Database closed", Toast.LENGTH_SHORT).show();
         }
     }
@@ -397,6 +400,7 @@ public class MainActivity extends AppCompatActivity {
                     adapter.clearRecords();
                     updateButtonStates();
                     updateRowCount();
+                    hasUnsavedChanges = false;
                     Toast.makeText(this, "Database saved and closed", Toast.LENGTH_SHORT).show();
                 });
 
@@ -485,6 +489,7 @@ public class MainActivity extends AppCompatActivity {
                         }
                         adapter.clearRecords();
                         updateRowCount();
+                        hasUnsavedChanges = true; // Mark changes for save
                         Toast.makeText(this, "All records cleared", Toast.LENGTH_SHORT).show();
                     });
                 } else {
@@ -579,6 +584,7 @@ public class MainActivity extends AppCompatActivity {
                         // Just remove the deleted records from the list - no need to reload!
                         adapter.removeRecords(selectedRecords);
                         updateRowCount();
+                        hasUnsavedChanges = true; // Mark changes for save
                         Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
                     });
                 } else {
@@ -851,6 +857,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void saveDatabaseChangesSync() {
+        if (!hasUnsavedChanges) {
+            return; // No changes to save
+        }
+
         if (currentDatabaseUri == null || currentDatabasePath == null || !isDatabaseWritable) {
             return;
         }
@@ -884,6 +894,7 @@ public class MainActivity extends AppCompatActivity {
             outputStream.close();
             inputStream.close();
 
+            hasUnsavedChanges = false; // Clear flag after successful save
             android.util.Log.d("MainActivity", "Database auto-saved successfully");
 
             // Reopen the database if we're in onPause (not onDestroy)
