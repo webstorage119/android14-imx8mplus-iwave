@@ -33,7 +33,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_OPEN_FILE = 1001;
     private static final int REQUEST_CODE_PERMISSION = 1002;
 
-    private Button btnOpen, btnClose, btnClear, btnDelete, btnSearch;
+    private Button btnOpen, btnClose, btnClear, btnDelete, btnSearch, btnFirst, btnLast;
     private EditText editKeyword;
     private Spinner spinnerSearchType;
     private RecyclerView recyclerView;
@@ -71,6 +71,8 @@ public class MainActivity extends AppCompatActivity {
         btnClear = findViewById(R.id.btnClear);
         btnDelete = findViewById(R.id.btnDelete);
         btnSearch = findViewById(R.id.btnSearch);
+        btnFirst = findViewById(R.id.btnFirst);
+        btnLast = findViewById(R.id.btnLast);
         editKeyword = findViewById(R.id.editKeyword);
         spinnerSearchType = findViewById(R.id.spinnerSearchType);
         recyclerView = findViewById(R.id.recyclerView);
@@ -98,6 +100,8 @@ public class MainActivity extends AppCompatActivity {
         btnClear.setOnClickListener(v -> clearDatabase());
         btnDelete.setOnClickListener(v -> deleteSelected());
         btnSearch.setOnClickListener(v -> searchRecords());
+        btnFirst.setOnClickListener(v -> scrollToFirst());
+        btnLast.setOnClickListener(v -> scrollToLast());
 
         updateButtonStates();
     }
@@ -634,10 +638,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateButtonStates() {
         boolean isOpen = databaseHelper.isOpen();
+        boolean hasRecords = isOpen && adapter.getItemCount() > 0;
         btnClose.setEnabled(isOpen);
         btnClear.setEnabled(isOpen && isDatabaseWritable);
         btnDelete.setEnabled(isOpen && isDatabaseWritable);
         btnSearch.setEnabled(isOpen);
+        btnFirst.setEnabled(hasRecords);
+        btnLast.setEnabled(hasRecords);
     }
 
     private void updateRowCount() {
@@ -669,6 +676,18 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception e) {
             isDatabaseWritable = false;
             android.util.Log.d("MainActivity", "Database is read-only: " + e.getMessage());
+        }
+    }
+
+    private void scrollToFirst() {
+        if (adapter.getItemCount() > 0) {
+            recyclerView.scrollToPosition(0);
+        }
+    }
+
+    private void scrollToLast() {
+        if (adapter.getItemCount() > 0) {
+            recyclerView.scrollToPosition(adapter.getItemCount() - 1);
         }
     }
 
