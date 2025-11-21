@@ -1,0 +1,7 @@
+com.catis.biodb.test.app-androidTest-0 C:\my\work\biodb\app\build\generated\res\resValues\androidTest\debug
+com.catis.biodb.test.app-androidTest-1 C:\my\work\biodb\app\build\generated\res\rs\androidTest\debug
+com.catis.biodb.test.app-mergeDebugAndroidTestResources-2 C:\my\work\biodb\app\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\merged.dir
+com.catis.biodb.test.app-mergeDebugAndroidTestResources-3 C:\my\work\biodb\app\build\intermediates\incremental\debugAndroidTest\mergeDebugAndroidTestResources\stripped.dir
+com.catis.biodb.test.app-merged_res-4 C:\my\work\biodb\app\build\intermediates\merged_res\debugAndroidTest
+com.catis.biodb.test.app-androidTest-5 C:\my\work\biodb\app\src\androidTest\res
+com.catis.biodb.test.app-androidTestDebug-6 C:\my\work\biodb\app\src\androidTestDebug\res

@@ -16,6 +16,10 @@ public class DatabaseHelper {
     private SQLiteDatabase database;
     private String databasePath;
 
+    public interface ProgressCallback {
+        void onProgress(int current, int total);
+    }
+
     public DatabaseHelper() {
     }
 
@@ -50,6 +54,10 @@ public class DatabaseHelper {
     }
 
     public List<BiometricRecord> getAllRecords() {
+        return getAllRecords(null);
+    }
+
+    public List<BiometricRecord> getAllRecords(ProgressCallback callback) {
         List<BiometricRecord> records = new ArrayList<>();
         if (!isOpen()) {
             return records;
@@ -64,10 +72,22 @@ public class DatabaseHelper {
             );
 
             if (cursor != null && cursor.moveToFirst()) {
+                int total = cursor.getCount();
+                int current = 0;
+
                 do {
                     BiometricRecord record = createRecordFromCursor(cursor);
                     records.add(record);
+
+                    current++;
+                    if (callback != null && current % 100 == 0) {
+                        callback.onProgress(current, total);
+                    }
                 } while (cursor.moveToNext());
+
+                if (callback != null) {
+                    callback.onProgress(total, total);
+                }
             }
 
             Log.d(TAG, "Loaded " + records.size() + " records");

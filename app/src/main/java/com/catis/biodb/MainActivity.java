@@ -2,11 +2,14 @@ package com.catis.biodb;
 
 import android.Manifest;
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -37,6 +40,8 @@ public class MainActivity extends AppCompatActivity {
 
     private DatabaseHelper databaseHelper;
     private BiometricAdapter adapter;
+    private ProgressDialog progressDialog;
+    private Handler mainHandler;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
 
         databaseHelper = new DatabaseHelper();
+        mainHandler = new Handler(Looper.getMainLooper());
 
         initViews();
         setupRecyclerView();
@@ -133,21 +139,70 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == REQUEST_CODE_OPEN_FILE && resultCode == RESULT_OK) {
             if (data != null && data.getData() != null) {
                 Uri uri = data.getData();
-                String path = copyDatabaseFromUri(uri);
-
-                if (path != null) {
-                    if (databaseHelper.openDatabase(path)) {
-                        loadAllRecords();
-                        updateButtonStates();
-                        Toast.makeText(this, "Database opened successfully", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(this, "Failed to open database", Toast.LENGTH_SHORT).show();
-                    }
-                } else {
-                    Toast.makeText(this, "Cannot access file", Toast.LENGTH_SHORT).show();
-                }
+                loadDatabaseInBackground(uri);
             }
         }
+    }
+
+    private void loadDatabaseInBackground(Uri uri) {
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("Loading Database");
+        progressDialog.setMessage("Copying file...");
+        progressDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progressDialog.setMax(100);
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        new Thread(() -> {
+            try {
+                // Step 1: Copy database file
+                mainHandler.post(() -> progressDialog.setMessage("Copying database file..."));
+                String path = copyDatabaseFromUri(uri);
+
+                if (path == null) {
+                    mainHandler.post(() -> {
+                        progressDialog.dismiss();
+                        Toast.makeText(this, "Cannot access file", Toast.LENGTH_SHORT).show();
+                    });
+                    return;
+                }
+
+                // Step 2: Open database
+                mainHandler.post(() -> progressDialog.setMessage("Opening database..."));
+                if (!databaseHelper.openDatabase(path)) {
+                    mainHandler.post(() -> {
+                        progressDialog.dismiss();
+                        Toast.makeText(this, "Failed to open database", Toast.LENGTH_SHORT).show();
+                    });
+                    return;
+                }
+
+                // Step 3: Load records with progress
+                mainHandler.post(() -> progressDialog.setMessage("Loading records..."));
+                List<BiometricRecord> records = databaseHelper.getAllRecords((current, total) -> {
+                    int progress = (int) ((current * 100.0) / total);
+                    mainHandler.post(() -> {
+                        progressDialog.setProgress(progress);
+                        progressDialog.setMessage("Loading records... " + current + " / " + total);
+                    });
+                });
+
+                // Step 4: Update UI
+                mainHandler.post(() -> {
+                    progressDialog.dismiss();
+                    adapter.setRecords(records);
+                    updateButtonStates();
+                    Toast.makeText(this, "Loaded " + records.size() + " records", Toast.LENGTH_SHORT).show();
+                });
+
+            } catch (Exception e) {
+                android.util.Log.e("MainActivity", "Error loading database", e);
+                mainHandler.post(() -> {
+                    progressDialog.dismiss();
+                    Toast.makeText(this, "Error loading database: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+            }
+        }).start();
     }
 
     private String copyDatabaseFromUri(Uri uri) {
@@ -227,7 +282,7 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     if (databaseHelper.deleteRecords(ids)) {
-                        loadAllRecords();
+                        loadAllRecordsInBackground();
                         Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
                     } else {
                         Toast.makeText(this, "Failed to delete records", Toast.LENGTH_SHORT).show();
@@ -246,22 +301,74 @@ public class MainActivity extends AppCompatActivity {
         String keyword = editKeyword.getText().toString().trim();
         String searchType = spinnerSearchType.getSelectedItem().toString().toLowerCase();
 
-        List<BiometricRecord> results;
-        if (keyword.isEmpty()) {
-            results = databaseHelper.getAllRecords();
-        } else {
-            results = databaseHelper.searchRecords(keyword, searchType);
-        }
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("Searching");
+        progressDialog.setMessage("Searching records...");
+        progressDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progressDialog.setMax(100);
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
-        adapter.setRecords(results);
-        Toast.makeText(this, "Found " + results.size() + " record(s)", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                List<BiometricRecord> results;
+                if (keyword.isEmpty()) {
+                    results = databaseHelper.getAllRecords((current, total) -> {
+                        int progress = (int) ((current * 100.0) / total);
+                        mainHandler.post(() -> {
+                            progressDialog.setProgress(progress);
+                            progressDialog.setMessage("Loading records... " + current + " / " + total);
+                        });
+                    });
+                } else {
+                    results = databaseHelper.searchRecords(keyword, searchType);
+                }
+
+                List<BiometricRecord> finalResults = results;
+                mainHandler.post(() -> {
+                    progressDialog.dismiss();
+                    adapter.setRecords(finalResults);
+                    Toast.makeText(this, "Found " + finalResults.size() + " record(s)", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    progressDialog.dismiss();
+                    Toast.makeText(this, "Error searching: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+            }
+        }).start();
     }
 
-    private void loadAllRecords() {
-        if (databaseHelper.isOpen()) {
-            List<BiometricRecord> records = databaseHelper.getAllRecords();
-            adapter.setRecords(records);
-        }
+    private void loadAllRecordsInBackground() {
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setTitle("Loading Records");
+        progressDialog.setMessage("Loading records...");
+        progressDialog.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progressDialog.setMax(100);
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        new Thread(() -> {
+            try {
+                List<BiometricRecord> records = databaseHelper.getAllRecords((current, total) -> {
+                    int progress = (int) ((current * 100.0) / total);
+                    mainHandler.post(() -> {
+                        progressDialog.setProgress(progress);
+                        progressDialog.setMessage("Loading records... " + current + " / " + total);
+                    });
+                });
+
+                mainHandler.post(() -> {
+                    progressDialog.dismiss();
+                    adapter.setRecords(records);
+                });
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    progressDialog.dismiss();
+                    Toast.makeText(this, "Error loading records: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+            }
+        }).start();
     }
 
     private void updateButtonStates() {
@@ -275,6 +382,9 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
         if (databaseHelper != null) {
             databaseHelper.closeDatabase();
         }
