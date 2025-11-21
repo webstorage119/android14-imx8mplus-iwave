@@ -45,6 +45,10 @@ public class MainActivity extends AppCompatActivity {
     private volatile boolean cancelLoading = false;
     private long progressStartTime = 0;
 
+    private Uri currentDatabaseUri = null;
+    private boolean isDatabaseWritable = false;
+    private String currentDatabasePath = null;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -123,9 +127,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void openDatabaseFile() {
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("*/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
 
         try {
             startActivityForResult(Intent.createChooser(intent, "Select Database File"), REQUEST_CODE_OPEN_FILE);
@@ -141,6 +146,15 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == REQUEST_CODE_OPEN_FILE && resultCode == RESULT_OK) {
             if (data != null && data.getData() != null) {
                 Uri uri = data.getData();
+
+                // Take persistable permission
+                final int takeFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try {
+                    getContentResolver().takePersistableUriPermission(uri, takeFlags);
+                } catch (SecurityException e) {
+                    android.util.Log.w("MainActivity", "Could not take persistable permission", e);
+                }
+
                 loadDatabaseInBackground(uri);
             }
         }
@@ -149,6 +163,10 @@ public class MainActivity extends AppCompatActivity {
     private void loadDatabaseInBackground(Uri uri) {
         cancelLoading = false;
         progressStartTime = System.currentTimeMillis();
+        currentDatabaseUri = uri;
+
+        // Check if URI is writable
+        checkDatabaseWritable(uri);
 
         progressDialog = new ProgressDialog(this);
         progressDialog.setTitle("Loading Database");
@@ -172,6 +190,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 });
                 String path = copyDatabaseFromUri(uri);
+                currentDatabasePath = path;
 
                 if (cancelLoading) return;
 
@@ -616,15 +635,16 @@ public class MainActivity extends AppCompatActivity {
     private void updateButtonStates() {
         boolean isOpen = databaseHelper.isOpen();
         btnClose.setEnabled(isOpen);
-        btnClear.setEnabled(isOpen);
-        btnDelete.setEnabled(isOpen);
+        btnClear.setEnabled(isOpen && isDatabaseWritable);
+        btnDelete.setEnabled(isOpen && isDatabaseWritable);
         btnSearch.setEnabled(isOpen);
     }
 
     private void updateRowCount() {
         if (databaseHelper.isOpen()) {
             int count = databaseHelper.getRecordCount();
-            setTitle("BioDB - " + count + " records");
+            String mode = isDatabaseWritable ? "" : " (Read-only)";
+            setTitle("BioDB - " + count + " records" + mode);
         } else {
             setTitle("BioDB");
         }
@@ -635,6 +655,21 @@ public class MainActivity extends AppCompatActivity {
         long minutes = elapsed / 60;
         long seconds = elapsed % 60;
         return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    private void checkDatabaseWritable(Uri uri) {
+        isDatabaseWritable = false;
+        try {
+            android.os.ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(uri, "rw");
+            if (pfd != null) {
+                isDatabaseWritable = true;
+                pfd.close();
+                android.util.Log.d("MainActivity", "Database is writable");
+            }
+        } catch (Exception e) {
+            isDatabaseWritable = false;
+            android.util.Log.d("MainActivity", "Database is read-only: " + e.getMessage());
+        }
     }
 
     @Override
