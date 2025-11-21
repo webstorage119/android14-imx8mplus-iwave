@@ -1923,6 +1923,8 @@ id bounceStart
 id btnClear
 id btnClose
 id btnDelete
+id btnFirst
+id btnLast
 id btnOpen
 id btnSearch
 id buttonPanel
