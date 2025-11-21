@@ -185,22 +185,33 @@ public class GenericDatabaseHelper<T> {
 
         Cursor cursor = null;
         try {
-            String thumbnailColumn = config.getColumn("thumbnail") != null ? config.getColumn("thumbnail").name : "thumbnail";
-            Log.d(TAG, "Loading thumbnail for record " + recordId + ", column: " + thumbnailColumn);
-            
-            String[] columns = new String[]{ thumbnailColumn };
-            
             cursor = database.query(
                     config.getTableName(),
-                    columns,
+                    null, // Get all columns to check aliases
                     config.getIdColumn() + " = ?",
                     new String[]{String.valueOf(recordId)},
                     null, null, null
             );
 
             if (cursor != null && cursor.moveToFirst()) {
-                int thumbnailIndex = cursor.getColumnIndex(thumbnailColumn);
-                Log.d(TAG, "Cursor found record, thumbnail column index: " + thumbnailIndex);
+                // Get primary column name and aliases
+                String primaryColumn = config.getColumn("thumbnail") != null ?
+                    config.getColumn("thumbnail").name : "thumbnail";
+                String[] aliases = config.getColumnAliases("thumbnail");
+
+                // Try primary column name first
+                int thumbnailIndex = cursor.getColumnIndex(primaryColumn);
+
+                // If not found, try aliases
+                if (thumbnailIndex < 0 && aliases != null) {
+                    for (String alias : aliases) {
+                        thumbnailIndex = cursor.getColumnIndex(alias);
+                        if (thumbnailIndex >= 0) {
+                            Log.d(TAG, "Found thumbnail column using alias: " + alias + " for record " + recordId);
+                            break;
+                        }
+                    }
+                }
                 
                 if (thumbnailIndex >= 0) {
                     byte[] data = cursor.getBlob(thumbnailIndex);
@@ -336,3 +347,4 @@ public class GenericDatabaseHelper<T> {
         Log.d(TAG, "=========================");
     }
 }
+
