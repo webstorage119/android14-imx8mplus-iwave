@@ -380,6 +380,9 @@ public class MainActivity extends AppCompatActivity {
                         adapter.clearRecords();
                         updateRowCount();
                         Toast.makeText(this, "All records cleared", Toast.LENGTH_SHORT).show();
+
+                        // Auto-save changes
+                        saveDatabaseChanges();
                     });
                 } else {
                     mainHandler.post(() -> {
@@ -474,6 +477,9 @@ public class MainActivity extends AppCompatActivity {
                         adapter.removeRecords(selectedRecords);
                         updateRowCount();
                         Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
+
+                        // Auto-save changes
+                        saveDatabaseChanges();
                     });
                 } else {
                     mainHandler.post(() -> {
@@ -677,6 +683,99 @@ public class MainActivity extends AppCompatActivity {
             isDatabaseWritable = false;
             android.util.Log.d("MainActivity", "Database is read-only: " + e.getMessage());
         }
+    }
+
+    private void saveDatabaseChanges() {
+        if (currentDatabaseUri == null || currentDatabasePath == null || !isDatabaseWritable) {
+            return;
+        }
+
+        new Thread(() -> {
+            long saveStartTime = System.currentTimeMillis();
+            final ProgressDialog[] saveDialogHolder = new ProgressDialog[1];
+            final boolean[] dialogShown = new boolean[1];
+            dialogShown[0] = false;
+
+            try {
+                // Start a timer to show progress dialog after 1 second
+                mainHandler.postDelayed(() -> {
+                    saveDialogHolder[0] = new ProgressDialog(MainActivity.this);
+                    saveDialogHolder[0].setTitle("Saving Changes");
+                    saveDialogHolder[0].setMessage("Saving changes...");
+                    saveDialogHolder[0].setCancelable(false);
+                    saveDialogHolder[0].show();
+                    dialogShown[0] = true;
+
+                    // Update with elapsed time
+                    mainHandler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
+                                String elapsed = formatElapsedTime(saveStartTime);
+                                saveDialogHolder[0].setMessage("Saving changes... (" + elapsed + ")");
+                                mainHandler.postDelayed(this, 1000);
+                            }
+                        }
+                    }, 1000);
+                }, 1000);
+
+                // Close the database temporarily to ensure all changes are flushed
+                databaseHelper.closeDatabase();
+
+                // Copy temp database back to original URI
+                java.io.FileInputStream inputStream = new java.io.FileInputStream(currentDatabasePath);
+                java.io.OutputStream outputStream = getContentResolver().openOutputStream(currentDatabaseUri);
+
+                if (outputStream == null) {
+                    throw new Exception("Cannot write to database file");
+                }
+
+                byte[] buffer = new byte[4096];
+                int bytesRead;
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    outputStream.write(buffer, 0, bytesRead);
+                }
+
+                outputStream.flush();
+                outputStream.close();
+                inputStream.close();
+
+                // Reopen the database
+                databaseHelper.openDatabase(currentDatabasePath);
+
+                long saveTime = System.currentTimeMillis() - saveStartTime;
+
+                // Dismiss dialog if it was shown
+                mainHandler.post(() -> {
+                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
+                        saveDialogHolder[0].dismiss();
+                    }
+                });
+
+                android.util.Log.d("MainActivity", "Database saved successfully in " + saveTime + "ms");
+
+            } catch (Exception e) {
+                android.util.Log.e("MainActivity", "Error saving database", e);
+
+                // Show error dialog and revert changes
+                mainHandler.post(() -> {
+                    // Dismiss save dialog if showing
+                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing()) {
+                        saveDialogHolder[0].dismiss();
+                    }
+
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Save Error")
+                            .setMessage("Failed to save changes to database: " + e.getMessage() + "\n\nChanges will be reverted.")
+                            .setPositiveButton("OK", (dialog, which) -> {
+                                // Reload database from original file to revert changes
+                                loadDatabaseInBackground(currentDatabaseUri);
+                            })
+                            .setCancelable(false)
+                            .show();
+                });
+            }
+        }).start();
     }
 
     private void scrollToFirst() {
