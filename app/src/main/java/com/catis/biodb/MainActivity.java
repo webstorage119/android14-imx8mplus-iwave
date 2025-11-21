@@ -133,28 +133,48 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == REQUEST_CODE_OPEN_FILE && resultCode == RESULT_OK) {
             if (data != null && data.getData() != null) {
                 Uri uri = data.getData();
-                String path = getPathFromUri(uri);
+                String path = copyDatabaseFromUri(uri);
 
                 if (path != null) {
                     if (databaseHelper.openDatabase(path)) {
                         loadAllRecords();
                         updateButtonStates();
-                        Toast.makeText(this, "Database opened: " + path, Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Database opened successfully", Toast.LENGTH_SHORT).show();
                     } else {
                         Toast.makeText(this, "Failed to open database", Toast.LENGTH_SHORT).show();
                     }
                 } else {
-                    Toast.makeText(this, "Cannot access file path", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Cannot access file", Toast.LENGTH_SHORT).show();
                 }
             }
         }
     }
 
-    private String getPathFromUri(Uri uri) {
-        if (uri.getScheme() != null && uri.getScheme().equals("file")) {
-            return uri.getPath();
+    private String copyDatabaseFromUri(Uri uri) {
+        try {
+            java.io.InputStream inputStream = getContentResolver().openInputStream(uri);
+            if (inputStream == null) {
+                return null;
+            }
+
+            // Copy to app's files directory
+            java.io.File outputFile = new java.io.File(getFilesDir(), "temp_database.db");
+            java.io.FileOutputStream outputStream = new java.io.FileOutputStream(outputFile);
+
+            byte[] buffer = new byte[4096];
+            int bytesRead;
+            while ((bytesRead = inputStream.read(buffer)) != -1) {
+                outputStream.write(buffer, 0, bytesRead);
+            }
+
+            outputStream.close();
+            inputStream.close();
+
+            return outputFile.getAbsolutePath();
+        } catch (Exception e) {
+            android.util.Log.e("MainActivity", "Error copying database: " + e.getMessage(), e);
+            return null;
         }
-        return uri.getPath();
     }
 
     private void closeDatabase() {
