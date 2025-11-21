@@ -247,6 +247,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                     adapter.setRecords(records);
                     updateButtonStates();
+                    updateRowCount();
                     Toast.makeText(this, "Loaded " + records.size() + " records", Toast.LENGTH_SHORT).show();
                 });
 
@@ -295,6 +296,7 @@ public class MainActivity extends AppCompatActivity {
         databaseHelper.closeDatabase();
         adapter.clearRecords();
         updateButtonStates();
+        updateRowCount();
         Toast.makeText(this, "Database closed", Toast.LENGTH_SHORT).show();
     }
 
@@ -353,6 +355,7 @@ public class MainActivity extends AppCompatActivity {
                             progressDialog.dismiss();
                         }
                         adapter.clearRecords();
+                        updateRowCount();
                         Toast.makeText(this, "All records cleared", Toast.LENGTH_SHORT).show();
                     });
                 } else {
@@ -447,12 +450,34 @@ public class MainActivity extends AppCompatActivity {
                         }
                     });
 
-                    loadAllRecordsInBackground();
+                    // Reload records in the same thread
+                    List<BiometricRecord> records = databaseHelper.getAllRecords(new DatabaseHelper.ProgressCallback() {
+                        @Override
+                        public void onProgress(int current, int total) {
+                            int progress = 60 + (int) ((current * 40.0) / total);
+                            String elapsed = formatElapsedTime(progressStartTime);
+                            mainHandler.post(() -> {
+                                if (progressDialog != null && progressDialog.isShowing()) {
+                                    progressDialog.setProgress(progress);
+                                    progressDialog.setMessage("Reloading records... " + current + " / " + total + " (" + elapsed + ")");
+                                }
+                            });
+                        }
+
+                        @Override
+                        public boolean isCancelled() {
+                            return cancelLoading;
+                        }
+                    });
+
+                    if (cancelLoading) return;
 
                     mainHandler.post(() -> {
                         if (progressDialog != null && progressDialog.isShowing()) {
                             progressDialog.dismiss();
                         }
+                        adapter.setRecords(records);
+                        updateRowCount();
                         Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
                     });
                 } else {
@@ -541,6 +566,7 @@ public class MainActivity extends AppCompatActivity {
                         progressDialog.dismiss();
                     }
                     adapter.setRecords(finalResults);
+                    updateRowCount();
                     Toast.makeText(this, "Found " + finalResults.size() + " record(s)", Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {
@@ -621,6 +647,15 @@ public class MainActivity extends AppCompatActivity {
         btnClear.setEnabled(isOpen);
         btnDelete.setEnabled(isOpen);
         btnSearch.setEnabled(isOpen);
+    }
+
+    private void updateRowCount() {
+        if (databaseHelper.isOpen()) {
+            int count = databaseHelper.getRecordCount();
+            setTitle("BioDB - " + count + " records");
+        } else {
+            setTitle("BioDB");
+        }
     }
 
     private String formatElapsedTime(long startTime) {

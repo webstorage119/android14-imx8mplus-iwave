@@ -212,11 +212,19 @@ public class DatabaseHelper {
         int thumbnailIndex = cursor.getColumnIndex("thumbnail");
 
         if (idIndex >= 0) {
-            record.setId(cursor.getInt(idIndex));
+            int id = cursor.getInt(idIndex);
+            record.setId(id);
+            Log.d(TAG, "Record ID: " + id);
+        } else {
+            Log.w(TAG, "Column 'id' not found in cursor");
         }
 
         if (subjectIdIndex >= 0) {
-            record.setSubjectId(cursor.getString(subjectIdIndex));
+            String subjectId = cursor.getString(subjectIdIndex);
+            record.setSubjectId(subjectId);
+            Log.d(TAG, "SubjectID: " + subjectId);
+        } else {
+            Log.w(TAG, "Column 'subjectid' not found in cursor");
         }
 
         if (galleryIdIndex >= 0) {
@@ -232,13 +240,23 @@ public class DatabaseHelper {
             record.setThumbnail(thumbnailBytes);
 
             if (thumbnailBytes != null && thumbnailBytes.length > 0) {
+                Log.d(TAG, "Thumbnail bytes length: " + thumbnailBytes.length);
                 try {
                     Bitmap bitmap = BitmapFactory.decodeByteArray(thumbnailBytes, 0, thumbnailBytes.length);
-                    record.setThumbnailBitmap(bitmap);
+                    if (bitmap != null) {
+                        record.setThumbnailBitmap(bitmap);
+                        Log.d(TAG, "Thumbnail bitmap: " + bitmap.getWidth() + "x" + bitmap.getHeight());
+                    } else {
+                        Log.w(TAG, "Failed to decode thumbnail bitmap for id " + record.getId());
+                    }
                 } catch (Exception e) {
                     Log.e(TAG, "Error decoding thumbnail for id " + record.getId(), e);
                 }
+            } else {
+                Log.w(TAG, "No thumbnail data for id " + record.getId());
             }
+        } else {
+            Log.w(TAG, "Column 'thumbnail' not found in cursor");
         }
 
         return record;
