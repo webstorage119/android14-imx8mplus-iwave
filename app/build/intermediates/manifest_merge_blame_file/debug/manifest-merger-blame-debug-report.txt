@@ -1,0 +1,55 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.catis.biodb"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="21"
+8-->C:\my\work\biodb\app\src\main\AndroidManifest.xml
+9        android:targetSdkVersion="26" />
+9-->C:\my\work\biodb\app\src\main\AndroidManifest.xml
+10
+11    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+11-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:5:5-80
+11-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:5:22-77
+12    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+12-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:6:5-81
+12-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:6:22-78
+13
+14    <application
+14-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:8:5-23:19
+15        android:allowBackup="true"
+15-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:9:9-35
+16        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+16-->[androidx.core:core:1.5.0] C:\Users\SAMSUNG\.gradle\caches\transforms-3\1c6bf066d86cb24cdbec24ff431f26f8\transformed\core-1.5.0\AndroidManifest.xml:24:18-86
+17        android:debuggable="true"
+18        android:icon="@mipmap/ic_launcher"
+18-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:10:9-43
+19        android:label="@string/app_name"
+19-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:11:9-41
+20        android:supportsRtl="true"
+20-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:12:9-35
+21        android:testOnly="true"
+22        android:theme="@style/AppTheme" >
+22-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:13:9-40
+23        <activity
+23-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:15:9-22:20
+24            android:name="com.catis.biodb.MainActivity"
+24-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:16:13-41
+25            android:exported="true" >
+25-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:17:13-36
+26            <intent-filter>
+26-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:18:13-21:29
+27                <action android:name="android.intent.action.MAIN" />
+27-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:19:17-69
+27-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:19:25-66
+28
+29                <category android:name="android.intent.category.LAUNCHER" />
+29-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:20:17-77
+29-->C:\my\work\biodb\app\src\main\AndroidManifest.xml:20:27-74
+30            </intent-filter>
+31        </activity>
+32    </application>
+33
+34</manifest>

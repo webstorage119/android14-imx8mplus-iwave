@@ -1,0 +1,18 @@
+[
+    {
+        "merged": "com.catis.biodb.app-merged_res-19:/layout_activity_main.xml.flat",
+        "source": "com.catis.biodb.app-main-21:/layout/activity_main.xml"
+    },
+    {
+        "merged": "com.catis.biodb.app-merged_res-19:/drawable_ic_placeholder.xml.flat",
+        "source": "com.catis.biodb.app-main-21:/drawable/ic_placeholder.xml"
+    },
+    {
+        "merged": "com.catis.biodb.app-merged_res-19:/layout_item_biometric.xml.flat",
+        "source": "com.catis.biodb.app-main-21:/layout/item_biometric.xml"
+    },
+    {
+        "merged": "com.catis.biodb.app-merged_res-19:/mipmap-hdpi_ic_launcher.xml.flat",
+        "source": "com.catis.biodb.app-main-21:/mipmap-hdpi/ic_launcher.xml"
+    }
+]
