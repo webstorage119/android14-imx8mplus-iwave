@@ -426,7 +426,7 @@ public class MainActivity extends AppCompatActivity {
                         if (!cancelLoading && progressDialog != null && progressDialog.isShowing()) {
                             String elapsed = formatElapsedTime(progressStartTime);
                             progressDialog.setMessage("Deleting " + selectedRecords.size() + " record(s)... (" + elapsed + ")");
-                            progressDialog.setProgress(30);
+                            progressDialog.setProgress(50);
                             mainHandler.postDelayed(this, 1000);
                         }
                     }
@@ -444,39 +444,11 @@ public class MainActivity extends AppCompatActivity {
 
                     mainHandler.post(() -> {
                         if (progressDialog != null && progressDialog.isShowing()) {
-                            progressDialog.setProgress(60);
-                            String elapsed = formatElapsedTime(progressStartTime);
-                            progressDialog.setMessage("Reloading records... (" + elapsed + ")");
-                        }
-                    });
-
-                    // Reload records in the same thread
-                    List<BiometricRecord> records = databaseHelper.getAllRecords(new DatabaseHelper.ProgressCallback() {
-                        @Override
-                        public void onProgress(int current, int total) {
-                            int progress = 60 + (int) ((current * 40.0) / total);
-                            String elapsed = formatElapsedTime(progressStartTime);
-                            mainHandler.post(() -> {
-                                if (progressDialog != null && progressDialog.isShowing()) {
-                                    progressDialog.setProgress(progress);
-                                    progressDialog.setMessage("Reloading records... " + current + " / " + total + " (" + elapsed + ")");
-                                }
-                            });
-                        }
-
-                        @Override
-                        public boolean isCancelled() {
-                            return cancelLoading;
-                        }
-                    });
-
-                    if (cancelLoading) return;
-
-                    mainHandler.post(() -> {
-                        if (progressDialog != null && progressDialog.isShowing()) {
+                            progressDialog.setProgress(100);
                             progressDialog.dismiss();
                         }
-                        adapter.setRecords(records);
+                        // Just remove the deleted records from the list - no need to reload!
+                        adapter.removeRecords(selectedRecords);
                         updateRowCount();
                         Toast.makeText(this, selectedRecords.size() + " record(s) deleted", Toast.LENGTH_SHORT).show();
                     });

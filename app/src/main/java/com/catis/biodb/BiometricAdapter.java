@@ -73,6 +73,12 @@ public class BiometricAdapter extends RecyclerView.Adapter<BiometricAdapter.View
         notifyDataSetChanged();
     }
 
+    public void removeRecords(List<BiometricRecord> recordsToRemove) {
+        this.records.removeAll(recordsToRemove);
+        this.allRecords.removeAll(recordsToRemove);
+        notifyDataSetChanged();
+    }
+
     public void filter(String keyword, String searchType) {
         if (keyword == null || keyword.isEmpty()) {
             records = new ArrayList<>(allRecords);
