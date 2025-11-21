@@ -1924,7 +1924,9 @@ int id btnClose 0x7f090063
 int id btnDelete 0x7f090064
 int id btnFirst 0x7f090065
 int id btnLast 0x7f090066
+int id btnNext 0x7f0901e0
 int id btnOpen 0x7f090067
+int id btnPrev 0x7f0901e1
 int id btnSearch 0x7f090068
 int id buttonPanel 0x7f090069
 int id cache_measures 0x7f09006a

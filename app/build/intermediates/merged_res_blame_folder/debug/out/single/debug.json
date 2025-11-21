@@ -4,31 +4,35 @@
         "source": "com.catis.biodb.app-main-21:/layout/activity_main.xml"
     },
     {
-        "merged": "com.catis.biodb.app-merged_res-19:/mipmap-xxhdpi_ic_launcher.png.flat",
-        "source": "com.catis.biodb.app-main-21:/mipmap-xxhdpi/ic_launcher.png"
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\mipmap-xxxhdpi\\ic_launcher.png"
     },
     {
-        "merged": "com.catis.biodb.app-merged_res-19:/drawable_ic_placeholder.xml.flat",
-        "source": "com.catis.biodb.app-main-21:/drawable/ic_placeholder.xml"
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\mipmap-xhdpi\\ic_launcher.png"
     },
     {
-        "merged": "com.catis.biodb.app-merged_res-19:/mipmap-xxxhdpi_ic_launcher.png.flat",
-        "source": "com.catis.biodb.app-main-21:/mipmap-xxxhdpi/ic_launcher.png"
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\mipmap-hdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\mipmap-hdpi\\ic_launcher.png"
     },
     {
-        "merged": "com.catis.biodb.app-merged_res-19:/layout_item_biometric.xml.flat",
-        "source": "com.catis.biodb.app-main-21:/layout/item_biometric.xml"
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\mipmap-xxhdpi\\ic_launcher.png"
     },
     {
-        "merged": "com.catis.biodb.app-merged_res-19:/mipmap-mdpi_ic_launcher.png.flat",
-        "source": "com.catis.biodb.app-main-21:/mipmap-mdpi/ic_launcher.png"
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\layout_item_biometric.xml.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\layout\\item_biometric.xml"
     },
     {
-        "merged": "com.catis.biodb.app-merged_res-19:/mipmap-xhdpi_ic_launcher.png.flat",
-        "source": "com.catis.biodb.app-main-21:/mipmap-xhdpi/ic_launcher.png"
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\layout_activity_main.xml.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\layout\\activity_main.xml"
     },
     {
-        "merged": "com.catis.biodb.app-merged_res-19:/mipmap-hdpi_ic_launcher.png.flat",
-        "source": "com.catis.biodb.app-main-21:/mipmap-hdpi/ic_launcher.png"
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\mipmap-mdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\mipmap-mdpi\\ic_launcher.png"
+    },
+    {
+        "merged": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-merged_res-19:\\drawable_ic_placeholder.xml.flat",
+        "source": "C:\\Users\\SAMSUNG\\.gradle\\daemon\\7.4\\com.catis.biodb.app-main-21:\\drawable\\ic_placeholder.xml"
     }
 ]
