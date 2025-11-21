@@ -354,16 +354,24 @@ public class MainActivity extends AppCompatActivity {
                 final long totalSize = tempFile.length();
                 final long[] bytesWritten = {0};
                 final long[] lastUpdateTime = {System.currentTimeMillis()};
+                final boolean[] dialogShown = {false};
 
                 // Start a timer to show progress dialog after 1 second
                 mainHandler.postDelayed(() -> {
                     saveDialogHolder[0] = new ProgressDialog(MainActivity.this);
                     saveDialogHolder[0].setTitle("Saving Changes");
-                    saveDialogHolder[0].setMessage("Saving changes...");
                     saveDialogHolder[0].setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
                     saveDialogHolder[0].setMax(100);
                     saveDialogHolder[0].setCancelable(false);
+
+                    // Show current progress immediately when dialog appears
+                    int currentProgress = (int) ((bytesWritten[0] * 100) / totalSize);
+                    saveDialogHolder[0].setProgress(currentProgress);
+                    saveDialogHolder[0].setMessage("Saving changes... " +
+                        formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize));
+
                     saveDialogHolder[0].show();
+                    dialogShown[0] = true;
                 }, 1000);
 
                 // Copy temp database back to original URI
@@ -380,11 +388,12 @@ public class MainActivity extends AppCompatActivity {
                     outputStream.write(buffer, 0, bytesRead);
                     bytesWritten[0] += bytesRead;
 
-                    // Update progress (throttled to every 100ms to avoid overwhelming UI thread)
+                    // Update progress (throttled to every 50ms for smoother updates)
                     long currentTime = System.currentTimeMillis();
-                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing() &&
-                        (currentTime - lastUpdateTime[0] >= 100)) {
+                    boolean shouldUpdate = (currentTime - lastUpdateTime[0] >= 50);
+                    boolean justShownDialog = dialogShown[0] && (lastUpdateTime[0] == 0 || currentTime - lastUpdateTime[0] >= 50);
 
+                    if (saveDialogHolder[0] != null && saveDialogHolder[0].isShowing() && shouldUpdate) {
                         lastUpdateTime[0] = currentTime;
                         final int progress = (int) ((bytesWritten[0] * 100) / totalSize);
                         final String progressText = formatFileSize(bytesWritten[0]) + " / " + formatFileSize(totalSize);
